@@ -257,7 +257,18 @@ hint.Font = Enum.Font.Gotham
 
 -- Khu 1: FLY (goc tren phai)
 local flyBtn = newButton(homePage, "FLY: OFF", UDim2.fromOffset(118, 2), UDim2.fromOffset(86, 36), 14)
-local flyGrad = make("UIGradient", { Enabled = false, Rotation = 20 }, flyBtn)
+-- lop gradient nam SAU nut (de khong nuot chu)
+local flyGlow = make("Frame", {
+	Position = flyBtn.Position,
+	Size = flyBtn.Size,
+	BackgroundColor3 = Color3.new(1, 1, 1),
+	BorderSizePixel = 0,
+	Visible = false,
+	ZIndex = 1,
+}, homePage)
+make("UICorner", { CornerRadius = UDim.new(0, 8) }, flyGlow)
+local flyGrad = make("UIGradient", { Rotation = 20 }, flyGlow)
+flyBtn.ZIndex = 2
 
 -- Khu 2: Len / Xuong
 local upBtn = newButton(homePage, "▲", UDim2.fromOffset(118, 46), UDim2.fromOffset(41, 36), 16)
@@ -472,9 +483,9 @@ refreshColors = function()
 		t.BackgroundColor3 = panel:Lerp(txt, 0.12)
 	end
 
-	flyGrad.Enabled = flying
+	flyGlow.Visible = flying
+	flyBtn.BackgroundTransparency = flying and 1 or 0
 	if flying then
-		flyBtn.BackgroundColor3 = Color3.new(1, 1, 1)
 		flyBtn.TextColor3 = Color3.new(1, 1, 1)
 	end
 
@@ -490,7 +501,7 @@ end
 ------------------------------------------------------------
 -- FLY logic
 ------------------------------------------------------------
-local lv, ao, att
+local lv, att
 
 local function getParts()
 	local char = player.Character
@@ -502,7 +513,6 @@ end
 
 local function cleanupFly()
 	if lv then lv:Destroy() lv = nil end
-	if ao then ao:Destroy() ao = nil end
 	if att then att:Destroy() att = nil end
 end
 
@@ -515,14 +525,6 @@ local function setupFly(root)
 		VelocityConstraintMode = Enum.VelocityConstraintMode.Vector,
 		MaxForce = math.huge,
 		VectorVelocity = Vector3.zero,
-	}, root)
-	ao = make("AlignOrientation", {
-		Attachment0 = att,
-		Mode = Enum.OrientationAlignmentMode.OneAttachment,
-		MaxTorque = math.huge,
-		Responsiveness = 40,
-		RigidityEnabled = false,
-		CFrame = root.CFrame,
 	}, root)
 end
 
@@ -577,6 +579,7 @@ local lastStatus = ""
 RunService.RenderStepped:Connect(function()
 	-- vien galaxy xoay cham
 	grad.Rotation = (os.clock() * 45) % 360
+	flyGrad.Rotation = (os.clock() * 60) % 360
 
 	local _, hum, root = getParts()
 	if not (hum and root) then
@@ -589,27 +592,15 @@ RunService.RenderStepped:Connect(function()
 	local vy = (up and 1 or 0) - (down and 1 or 0)
 
 	if flying then
-		if not (lv and lv.Parent and ao) then
+		if not (lv and lv.Parent) then
 			setupFly(root)
 		end
 
+		-- Khong khoa xoay nguoi / camera: nhan vat tu quay theo huong di nhu binh thuong.
+		-- Ngoi tren ghe van bay: ghe bi keo theo.
 		local cam = workspace.CurrentCamera
 		local dir = cam.CFrame:VectorToWorldSpace(getMoveVector())
 		lv.VectorVelocity = dir * speed + Vector3.new(0, vy * speed, 0)
-
-		if seated then
-			-- ngoi tren ghe van bay: de ghe keo theo, khong khoa xoay nguoi
-			ao.Enabled = false
-			hum.PlatformStand = false
-		else
-			hum.PlatformStand = true
-			ao.Enabled = true
-			local look = cam.CFrame.LookVector
-			local flat = Vector3.new(look.X, 0, look.Z)
-			if flat.Magnitude > 0.01 then
-				ao.CFrame = CFrame.lookAt(root.Position, root.Position + flat)
-			end
-		end
 	elseif vy ~= 0 then
 		-- khong fly van day len/xuong duoc
 		local v = root.AssemblyLinearVelocity
