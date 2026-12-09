@@ -21,9 +21,12 @@ local FONT = Enum.Font.Arcade -- font pixel gần giống Minecraft nhất có s
 --------------------------------------------------------------------
 local Flags = {
     Quality = false,      -- hạ chất lượng đồ họa + tắt bóng
+    HeavyFX = false,      -- XÓA hẳn hiệu ứng nặng (hạt, trail, beam, đèn, khí quyển, mây...)
+    Motion = false,       -- giảm chuyển động (đứng yên animation người chơi khác, mây, sóng)
     Materials = false,    -- vật liệu phẳng, bỏ phản chiếu
     Textures = false,     -- ẩn decal/texture
-    Particles = false,    -- tắt hiệu ứng hạt, trail, lửa, khói
+    Particles = false,    -- tắt hiệu ứng hạt, trail, lửa, khói, đèn, viền sáng
+    SkinTex = false,      -- giảm texture skin (nhân vật, vũ khí, phụ kiện)
     PostFX = false,       -- tắt blur, bloom, sunrays...
     Water = false,        -- tắt sóng nước
     Unlock = false,       -- mở khóa FPS
@@ -41,15 +44,72 @@ local function inCharacter(inst)
     return false
 end
 
+local function isSkinPart(inst)
+    return inCharacter(inst) or inst:FindFirstAncestorOfClass("Tool") ~= nil
+        or inst:FindFirstAncestorOfClass("Accessory") ~= nil
+end
+
+local hookedAnimators = {}
+
+local function freezeAnimator(animator)
+    if not hookedAnimators[animator] then
+        hookedAnimators[animator] = true
+        animator.AnimationPlayed:Connect(function(track)
+            if Flags.Motion then
+                pcall(function() track:Stop(0) end)
+            end
+        end)
+    end
+    for _, track in ipairs(animator:GetPlayingAnimationTracks()) do
+        pcall(function() track:Stop(0) end)
+    end
+end
+
 local function optimize(v)
+    if Flags.HeavyFX then
+        if v:IsA("ParticleEmitter") or v:IsA("Trail") or v:IsA("Beam")
+            or v:IsA("Smoke") or v:IsA("Fire") or v:IsA("Sparkles")
+            or v:IsA("Explosion") or v:IsA("Light") or v:IsA("Highlight")
+            or v:IsA("ForceField") or v:IsA("PostEffect")
+            or v:IsA("Atmosphere") or v:IsA("Clouds") then
+            v:Destroy()
+            return
+        end
+    end
+
+    if Flags.Motion and v:IsA("Animator") then
+        local char = v:FindFirstAncestorOfClass("Model")
+        local plr = char and Players:GetPlayerFromCharacter(char)
+        if plr and plr ~= LocalPlayer then -- chỉ người chơi khác, nhân vật của bạn vẫn bình thường
+            freezeAnimator(v)
+        end
+    end
+
     if Flags.Particles then
         if v:IsA("ParticleEmitter") or v:IsA("Trail") or v:IsA("Smoke")
-            or v:IsA("Fire") or v:IsA("Sparkles") or v:IsA("Beam") then
+            or v:IsA("Fire") or v:IsA("Sparkles") or v:IsA("Beam")
+            or v:IsA("Highlight") then
             v.Enabled = false
+        elseif v:IsA("PointLight") or v:IsA("SpotLight") or v:IsA("SurfaceLight") then
+            v.Enabled = false
+        elseif v:IsA("ForceField") then
+            v.Visible = false
         elseif v:IsA("Explosion") then
             v.BlastPressure = 0
             v.BlastRadius = 0
             v.Visible = false
+        end
+    end
+
+    if Flags.SkinTex then
+        if v:IsA("SurfaceAppearance") then
+            v:Destroy() -- về màu gốc, không load texture PBR
+        elseif v:IsA("MeshPart") and v.TextureID ~= "" and isSkinPart(v) then
+            v.TextureID = ""
+        elseif v:IsA("SpecialMesh") and v.TextureId ~= "" and isSkinPart(v) then
+            v.TextureId = ""
+        elseif (v:IsA("Decal") or v:IsA("Texture")) and v.Name ~= "face" and isSkinPart(v) then
+            v.Transparency = 1
         end
     end
 
@@ -99,6 +159,15 @@ local function applyGlobal()
             t.WaterWaveSpeed = 0
             t.WaterReflectance = 0
             t.WaterTransparency = 1
+        end
+    end
+
+    if Flags.Motion then
+        local t = workspace:FindFirstChildOfClass("Terrain")
+        if t then
+            t.WaterWaveSpeed = 0
+            local clouds = t:FindFirstChildOfClass("Clouds")
+            if clouds then clouds.Enabled = false end
         end
     end
 
@@ -309,7 +378,10 @@ end
 addToggle("Giam do hoa + tat bong", "Quality")
 addToggle("Vat lieu phang", "Materials")
 addToggle("An texture / decal", "Textures")
-addToggle("Tat hieu ung hat / skill", "Particles")
+addToggle("Giam hieu ung (skill, den)", "Particles")
+addToggle("XOA hieu ung nang", "HeavyFX")
+addToggle("Giam chuyen dong", "Motion")
+addToggle("Giam texture skin", "SkinTex")
 addToggle("Tat blur / bloom / rays", "PostFX")
 addToggle("Tat song nuoc", "Water")
 addToggle("Mo khoa FPS (240)", "Unlock")
