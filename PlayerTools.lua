@@ -31,8 +31,8 @@ gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 gui.Parent = lp:WaitForChild("PlayerGui")
 
 local main = Instance.new("Frame")
-main.Size = UDim2.new(0, 260, 0, 290)
-main.Position = UDim2.new(0.5, -130, 0.5, -145)
+main.Size = UDim2.new(0, 260, 0, 365)
+main.Position = UDim2.new(0.5, -130, 0.5, -182)
 main.BackgroundColor3 = Color3.fromRGB(28, 28, 34)
 main.BorderSizePixel = 0
 main.Active = true
@@ -50,9 +50,41 @@ title.TextSize = 15
 title.Parent = main
 Instance.new("UICorner", title).CornerRadius = UDim.new(0, 10)
 
+-- Banner video (link raw GitHub), chạy lặp liên tục, tắt tiếng
+local VIDEO_URL = "https://raw.githubusercontent.com/sofud590-ux/my-script-/main/images.mp4"
+local VIDEO_ASSET_ID = nil -- hoặc "rbxassetid://..." nếu bạn đã upload video lên Roblox (dùng cho Studio)
+
+local banner = Instance.new("VideoFrame")
+banner.Size = UDim2.new(1, -16, 0, 70)
+banner.Position = UDim2.new(0, 8, 0, 38)
+banner.BackgroundColor3 = Color3.new(0, 0, 0)
+banner.BorderSizePixel = 0
+banner.Looped = true
+banner.Volume = 0
+banner.Parent = main
+Instance.new("UICorner", banner).CornerRadius = UDim.new(0, 8)
+
+task.spawn(function()
+	local src = VIDEO_ASSET_ID
+	if not src then
+		-- Cần executor/môi trường có HttpGet + writefile + getcustomasset
+		local ok, result = pcall(function()
+			local data = game:HttpGet(VIDEO_URL)
+			writefile("PlayerTools_banner.mp4", data)
+			return getcustomasset("PlayerTools_banner.mp4")
+		end)
+		if ok then src = result end
+	end
+	if src then
+		banner.Video = src
+		banner.Looped = true
+		banner.Playing = true
+	end
+end)
+
 local list = Instance.new("Frame")
-list.Size = UDim2.new(1, -16, 1, -42)
-list.Position = UDim2.new(0, 8, 0, 38)
+list.Size = UDim2.new(1, -16, 1, -120)
+list.Position = UDim2.new(0, 8, 0, 114)
 list.BackgroundTransparency = 1
 list.Parent = main
 local layout = Instance.new("UIListLayout", list)
