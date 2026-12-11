@@ -88,25 +88,44 @@ end
 local gui = Instance.new("ScreenGui")
 gui.Name = "NexusToolsGui"
 gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = true
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 gui.Parent = lp:WaitForChild("PlayerGui")
 
 local main = Instance.new("CanvasGroup")
 main.Size = UDim2.new(0, 300, 0, 372)
-main.Position = UDim2.new(0.5, -150, 0.5, -186)
+main.AnchorPoint = Vector2.new(0.5, 0.5)
+main.Position = UDim2.new(0.5, 0, 0.5, 0)
 main.BackgroundColor3 = C.bg
 main.BorderSizePixel = 0
 main.Active = true
 main.Parent = gui
 corner(main, 14)
 
+-- (UIGradient đặt trực tiếp trong CanvasGroup sẽ nhân màu lên TOÀN BỘ nội dung -> bị đen,
+--  nên nền chuyển sắc nằm trong 1 Frame riêng)
+local bgFrame = Instance.new("Frame")
+bgFrame.Size = UDim2.new(1, 0, 1, 0)
+bgFrame.BackgroundColor3 = Color3.new(1, 1, 1)
+bgFrame.BorderSizePixel = 0
+bgFrame.ZIndex = 0
+bgFrame.Parent = main
 local bgGrad = Instance.new("UIGradient")
 bgGrad.Color = ColorSequence.new(C.bg, C.bg2)
 bgGrad.Rotation = 90
-bgGrad.Parent = main
+bgGrad.Parent = bgFrame
 
+-- Tự co lại cho vừa màn hình (điện thoại)
 local scale = Instance.new("UIScale")
 scale.Parent = main
+local baseScale = 1
+local function updateScale()
+	local cam = workspace.CurrentCamera
+	if cam then
+		baseScale = math.clamp(cam.ViewportSize.Y * 0.85 / 372, 0.5, 1)
+		if opened ~= false then scale.Scale = baseScale end
+	end
+end
 
 -- Viền neon chuyển màu xoay vòng
 local border = stroke(main, Color3.new(1, 1, 1), 1.6, 0)
@@ -124,7 +143,7 @@ bgAnim.Size = UDim2.new(1, 0, 1, 0)
 bgAnim.BackgroundTransparency = 1
 bgAnim.ImageTransparency = 0.72
 bgAnim.ScaleType = Enum.ScaleType.Crop
-bgAnim.ZIndex = 0
+bgAnim.ZIndex = 1
 bgAnim.Visible = false
 bgAnim.Parent = main
 
@@ -182,7 +201,7 @@ closeBtn.Size = UDim2.new(0, 28, 0, 28)
 closeBtn.Position = UDim2.new(1, -40, 0, 14)
 closeBtn.BackgroundColor3 = C.panel
 closeBtn.BackgroundTransparency = 0.2
-closeBtn.Text = "—"
+closeBtn.Text = "-"
 closeBtn.TextColor3 = C.dim
 closeBtn.Font = Enum.Font.GothamBold
 closeBtn.TextSize = 14
@@ -213,7 +232,7 @@ layout.SortOrder = Enum.SortOrder.LayoutOrder
 layout.Parent = list
 
 -- Footer
-local footer = label(main, "[RSHIFT] toggle  ·  drag header to move", 10, C.dim, Enum.Font.Code, Enum.TextXAlignment.Center)
+local footer = label(main, "tap orb N to toggle  ·  drag header to move", 10, C.dim, Enum.Font.Code, Enum.TextXAlignment.Center)
 footer.Size = UDim2.new(1, 0, 0, 16)
 footer.Position = UDim2.new(0, 0, 1, -22)
 footer.ZIndex = 2
@@ -475,18 +494,22 @@ end)
 ---------------------------------------------------------------------
 -- ĐÓNG / MỞ (hiệu ứng mờ + zoom)
 ---------------------------------------------------------------------
-local opened = true
+opened = true
+updateScale()
+if workspace.CurrentCamera then
+	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(updateScale)
+end
 local function setOpen(v)
 	opened = v
 	if v then
 		main.Visible = true
-		scale.Scale = 0.9
+		scale.Scale = baseScale * 0.9
 		main.GroupTransparency = 1
 		tween(main, 0.2, { GroupTransparency = 0 })
-		tween(scale, 0.2, { Scale = 1 })
+		tween(scale, 0.2, { Scale = baseScale })
 	else
 		tween(main, 0.15, { GroupTransparency = 1 })
-		tween(scale, 0.15, { Scale = 0.9 })
+		tween(scale, 0.15, { Scale = baseScale * 0.9 })
 		task.delay(0.16, function()
 			if not opened then main.Visible = false end
 		end)
@@ -500,7 +523,7 @@ local orb = Instance.new("TextButton")
 orb.Size = UDim2.new(0, 46, 0, 46)
 orb.Position = UDim2.new(0, 14, 0.5, -23)
 orb.BackgroundColor3 = C.bg
-orb.Text = "◈"
+orb.Text = "N"
 orb.TextColor3 = C.accent
 orb.Font = Enum.Font.GothamBold
 orb.TextSize = 24
