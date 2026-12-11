@@ -31,8 +31,8 @@ gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 gui.Parent = lp:WaitForChild("PlayerGui")
 
 local main = Instance.new("Frame")
-main.Size = UDim2.new(0, 260, 0, 365)
-main.Position = UDim2.new(0.5, -130, 0.5, -182)
+main.Size = UDim2.new(0, 260, 0, 290)
+main.Position = UDim2.new(0.5, -130, 0.5, -145)
 main.BackgroundColor3 = Color3.fromRGB(28, 28, 34)
 main.BorderSizePixel = 0
 main.Active = true
@@ -41,7 +41,8 @@ Instance.new("UICorner", main).CornerRadius = UDim.new(0, 10)
 
 local title = Instance.new("TextLabel")
 title.Size = UDim2.new(1, 0, 0, 32)
-title.BackgroundColor3 = Color3.fromRGB(40, 40, 50)
+title.BackgroundColor3 = Color3.fromRGB(20, 20, 26)
+title.BackgroundTransparency = 0.35
 title.BorderSizePixel = 0
 title.Text = "Player Tools"
 title.TextColor3 = Color3.new(1, 1, 1)
@@ -55,14 +56,15 @@ local VIDEO_URL = "https://raw.githubusercontent.com/sofud590-ux/my-script-/main
 local VIDEO_ASSET_ID = nil -- hoặc "rbxassetid://..." nếu bạn đã upload video lên Roblox (dùng cho Studio)
 
 local banner = Instance.new("VideoFrame")
-banner.Size = UDim2.new(1, -16, 0, 70)
-banner.Position = UDim2.new(0, 8, 0, 38)
-banner.BackgroundColor3 = Color3.new(0, 0, 0)
+banner.Size = UDim2.new(1, 0, 1, 0)
+banner.Position = UDim2.new(0, 0, 0, 0)
+banner.ZIndex = 0 -- nằm dưới cùng, làm nền động cho cả UI
+banner.BackgroundColor3 = Color3.fromRGB(10, 0, 5)
 banner.BorderSizePixel = 0
 banner.Looped = true
 banner.Volume = 0
 banner.Parent = main
-Instance.new("UICorner", banner).CornerRadius = UDim.new(0, 8)
+Instance.new("UICorner", banner).CornerRadius = UDim.new(0, 10)
 
 task.spawn(function()
 	local src = VIDEO_ASSET_ID
@@ -83,8 +85,8 @@ task.spawn(function()
 end)
 
 local list = Instance.new("Frame")
-list.Size = UDim2.new(1, -16, 1, -120)
-list.Position = UDim2.new(0, 8, 0, 114)
+list.Size = UDim2.new(1, -16, 1, -42)
+list.Position = UDim2.new(0, 8, 0, 38)
 list.BackgroundTransparency = 1
 list.Parent = main
 local layout = Instance.new("UIListLayout", list)
@@ -118,7 +120,8 @@ local OFF_COLOR = Color3.fromRGB(190, 60, 60)
 local function makeRow(label, key, valueKey, onToggle)
 	local row = Instance.new("Frame")
 	row.Size = UDim2.new(1, 0, 0, 32)
-	row.BackgroundColor3 = Color3.fromRGB(38, 38, 46)
+	row.BackgroundColor3 = Color3.fromRGB(15, 15, 20)
+	row.BackgroundTransparency = 0.4 -- trong mờ để thấy video nền
 	row.BorderSizePixel = 0
 	row.Parent = list
 	Instance.new("UICorner", row).CornerRadius = UDim.new(0, 6)
