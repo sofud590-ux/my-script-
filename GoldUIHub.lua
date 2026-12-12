@@ -1,11 +1,10 @@
 -- Clean UI Hub (Drag + Hide + Restore + Speed + InfJump + Noclip + ESP + AimLock Turn Only)
--- Styled with Gold Theme, Main Image UI, and Circular Mini Image UI
+-- Gold Theme, solid main UI (no background image), Circular Mini Image UI
 local plr = game.Players.LocalPlayer
 local RS = game:GetService("RunService")
 local UIS = game:GetService("UserInputService")
 local cam = workspace.CurrentCamera
 
-local MAIN_IMAGE = "https://raw.githubusercontent.com/sofud590-ux/my-script-/main/images%20(1).jpeg"
 local MINI_IMAGE = "https://raw.githubusercontent.com/sofud590-ux/my-script-/main/images.jpeg"
 
 local GOLD_BG = Color3.fromRGB(255, 200, 40)
@@ -40,7 +39,7 @@ if not gui.Parent then
 	gui.Parent = plr:WaitForChild("PlayerGui")
 end
 
--- Main UI
+-- Main UI (solid gold, no image)
 local main = Instance.new("Frame", gui)
 main.Size = UDim2.new(0, 280, 0, 340)
 main.Position = UDim2.new(0.75, 0, 0.2, 0)
@@ -55,33 +54,24 @@ mainStroke.Color = GOLD_DARK
 mainStroke.Thickness = 2.5
 mainStroke.Transparency = 0
 
--- Main Background Image
-local mainBgImg = Instance.new("ImageLabel", main)
-mainBgImg.Size = UDim2.new(1, 0, 1, 0)
-mainBgImg.Position = UDim2.new(0, 0, 0, 0)
-mainBgImg.BackgroundTransparency = 1
-mainBgImg.ImageTransparency = 0.25
-mainBgImg.ScaleType = Enum.ScaleType.Crop
-mainBgImg.ZIndex = 0
-Instance.new("UICorner", mainBgImg).CornerRadius = UDim.new(0, 16)
-applyImage(mainBgImg, MAIN_IMAGE)
+-- Title
+local title = Instance.new("TextLabel", main)
+title.Size = UDim2.new(1, -50, 0, 28)
+title.Position = UDim2.new(0, 12, 0, 5)
+title.BackgroundTransparency = 1
+title.Text = "Gold UI Hub"
+title.TextColor3 = GOLD_TEXT
+title.Font = Enum.Font.GothamBold
+title.TextSize = 18
+title.TextXAlignment = Enum.TextXAlignment.Left
 
--- Subtle gold tint overlay so text & buttons remain crisp and gold-themed
-local goldTint = Instance.new("Frame", main)
-goldTint.Size = UDim2.new(1, 0, 1, 0)
-goldTint.BackgroundColor3 = GOLD_BG
-goldTint.BackgroundTransparency = 0.65
-goldTint.ZIndex = 1
-Instance.new("UICorner", goldTint).CornerRadius = UDim.new(0, 16)
-
--- Content container above background
+-- Content container
 local content = Instance.new("Frame", main)
 content.Size = UDim2.new(1, 0, 1, 0)
 content.BackgroundTransparency = 1
-content.ZIndex = 2
 
 -- Hide / Restore
-local hide = Instance.new("TextButton", content)
+local hide = Instance.new("TextButton", main)
 hide.Size = UDim2.new(0, 28, 0, 28)
 hide.Position = UDim2.new(1, -33, 0, 5)
 hide.Text = "-"
@@ -127,7 +117,7 @@ end)
 local layout = Instance.new("UIListLayout", content)
 layout.Padding = UDim.new(0, 8)
 layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-Instance.new("UIPadding", content).PaddingTop = UDim.new(0, 35)
+Instance.new("UIPadding", content).PaddingTop = UDim.new(0, 40)
 
 -- Speed Box
 local speedBox = Instance.new("TextBox", content)
