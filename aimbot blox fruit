@@ -1,0 +1,279 @@
+-- Blox Fruits Helper - Silent Aim Skill + Anti Freeze + Laser (Compact UI)
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local LocalPlayer = Players.LocalPlayer
+local Mouse = LocalPlayer:GetMouse()
+
+-- Cấu hình
+local Config = {
+	SilentAimSkill = false,
+	AntiFreezeMove = false,
+	LaserESP = false,
+	MaxDistance = 300,
+	Prediction = 0.12, -- Bù độ trễ di chuyển của mục tiêu
+	DefaultWalkSpeed = 35,
+	DefaultJumpPower = 55
+}
+
+-- Xóa GUI cũ nếu chạy lại
+if LocalPlayer:FindFirstChild("PlayerGui") then
+	local oldGui = LocalPlayer.PlayerGui:FindFirstChild("CompactHelperGui")
+	if oldGui then oldGui:Destroy() end
+end
+
+-- Tạo UI nhỏ gọn
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "CompactHelperGui"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+
+local MainFrame = Instance.new("Frame")
+MainFrame.Name = "MainFrame"
+MainFrame.Size = UDim2.new(0, 200, 0, 155)
+MainFrame.Position = UDim2.new(0.03, 0, 0.35, 0)
+MainFrame.BackgroundColor3 = Color3.fromRGB(22, 24, 30)
+MainFrame.BorderSizePixel = 0
+MainFrame.Active = true
+MainFrame.Draggable = true
+MainFrame.Parent = ScreenGui
+
+local UICorner = Instance.new("UICorner")
+UICorner.CornerRadius = UDim.new(0, 8)
+UICorner.Parent = MainFrame
+
+local UIStroke = Instance.new("UIStroke")
+UIStroke.Color = Color3.fromRGB(255, 75, 110)
+UIStroke.Thickness = 1.2
+UIStroke.Parent = MainFrame
+
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1, -30, 0, 28)
+Title.Position = UDim2.new(0, 8, 0, 0)
+Title.BackgroundTransparency = 1
+Title.Text = "BF Skill Aim Mini"
+Title.TextColor3 = Color3.fromRGB(255, 255, 255)
+Title.Font = Enum.Font.GothamBold
+Title.TextSize = 13
+Title.TextXAlignment = Enum.TextXAlignment.Left
+Title.Parent = MainFrame
+
+local MinimizeBtn = Instance.new("TextButton")
+MinimizeBtn.Size = UDim2.new(0, 24, 0, 24)
+MinimizeBtn.Position = UDim2.new(1, -26, 0, 2)
+MinimizeBtn.BackgroundColor3 = Color3.fromRGB(38, 42, 52)
+MinimizeBtn.Text = "-"
+MinimizeBtn.TextColor3 = Color3.fromRGB(220, 220, 220)
+MinimizeBtn.Font = Enum.Font.GothamBold
+MinimizeBtn.TextSize = 14
+MinimizeBtn.Parent = MainFrame
+
+local MinCorner = Instance.new("UICorner")
+MinCorner.CornerRadius = UDim.new(0, 6)
+MinCorner.Parent = MinimizeBtn
+
+local ContentFrame = Instance.new("Frame")
+ContentFrame.Size = UDim2.new(1, 0, 1, -30)
+ContentFrame.Position = UDim2.new(0, 0, 0, 30)
+ContentFrame.BackgroundTransparency = 1
+ContentFrame.Parent = MainFrame
+
+local UIListLayout = Instance.new("UIListLayout")
+UIListLayout.Padding = UDim.new(0, 6)
+UIListLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+UIListLayout.Parent = ContentFrame
+
+local function createToggle(text, key)
+	local btn = Instance.new("TextButton")
+	btn.Size = UDim2.new(0, 182, 0, 32)
+	btn.BackgroundColor3 = Color3.fromRGB(35, 39, 48)
+	btn.Text = text .. ": OFF"
+	btn.TextColor3 = Color3.fromRGB(210, 210, 210)
+	btn.Font = Enum.Font.GothamSemibold
+	btn.TextSize = 12
+	btn.Parent = ContentFrame
+
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 6)
+	corner.Parent = btn
+
+	btn.MouseButton1Click:Connect(function()
+		Config[key] = not Config[key]
+		if Config[key] then
+			btn.Text = text .. ": ON"
+			btn.BackgroundColor3 = Color3.fromRGB(220, 60, 95)
+			btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+		else
+			btn.Text = text .. ": OFF"
+			btn.BackgroundColor3 = Color3.fromRGB(35, 39, 48)
+			btn.TextColor3 = Color3.fromRGB(210, 210, 210)
+		end
+	end)
+end
+
+createToggle("Aim Skill (Silent)", "SilentAimSkill")
+createToggle("Anti Freeze Move", "AntiFreezeMove")
+createToggle("Laser Target", "LaserESP")
+
+local minimized = false
+MinimizeBtn.MouseButton1Click:Connect(function()
+	minimized = not minimized
+	ContentFrame.Visible = not minimized
+	MainFrame.Size = minimized and UDim2.new(0, 200, 0, 30) or UDim2.new(0, 200, 0, 155)
+	MinimizeBtn.Text = minimized and "+" or "-"
+end)
+
+-- Tìm player gần nhất và tính toán vị trí dự đoán
+local CurrentTargetRoot = nil
+
+local function getClosestPlayer()
+	local char = LocalPlayer.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if not root then return nil end
+
+	local closestRoot = nil
+	local shortestDist = Config.MaxDistance
+
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if plr ~= LocalPlayer and plr.Character then
+			local targetChar = plr.Character
+			local targetHum = targetChar:FindFirstChildOfClass("Humanoid")
+			local targetRoot = targetChar:FindFirstChild("HumanoidRootPart")
+
+			if targetHum and targetHum.Health > 0 and targetRoot then
+				local dist = (targetRoot.Position - root.Position).Magnitude
+				if dist < shortestDist then
+					shortestDist = dist
+					closestRoot = targetRoot
+				end
+			end
+		end
+	end
+
+	return closestRoot
+end
+
+local function getPredictedPosition(targetRoot)
+	if not targetRoot then return nil end
+	local vel = targetRoot.AssemblyLinearVelocity or targetRoot.Velocity or Vector3.zero
+	return targetRoot.Position + (vel * Config.Prediction)
+end
+
+-- Hook Silent Aim cho Skill (bẻ hướng Mouse.Hit / Mouse.Target và RemoteEvent của skill)
+if hookmetamethod and newcclosure and getnamecallmethod then
+	local oldIndex
+	oldIndex = hookmetamethod(game, "__index", newcclosure(function(self, key)
+		if not checkcaller() and Config.SilentAimSkill and CurrentTargetRoot then
+			if self == Mouse then
+				if key == "Hit" then
+					local predPos = getPredictedPosition(CurrentTargetRoot)
+					return CFrame.new(predPos)
+				elseif key == "Target" then
+					return CurrentTargetRoot
+				end
+			end
+		end
+		return oldIndex(self, key)
+	end))
+
+	local oldNamecall
+	oldNamecall = hookmetamethod(game, "__namecall", newcclosure(function(self, ...)
+		local method = getnamecallmethod()
+		local args = {...}
+
+		if not checkcaller() and Config.SilentAimSkill and CurrentTargetRoot then
+			if method == "FireServer" or method == "InvokeServer" then
+				local predPos = getPredictedPosition(CurrentTargetRoot)
+				local modified = false
+
+				for i, v in ipairs(args) do
+					if typeof(v) == "Vector3" then
+						args[i] = predPos
+						modified = true
+					elseif typeof(v) == "CFrame" then
+						args[i] = CFrame.new(predPos)
+						modified = true
+					end
+				end
+
+				if modified then
+					return oldNamecall(self, unpack(args))
+				end
+			end
+		end
+
+		return oldNamecall(self, ...)
+	end))
+end
+
+-- Tạo tia laser nối từ bạn tới mục tiêu
+local laserPart = Instance.new("Part")
+laserPart.Name = "AimLaserBeam"
+laserPart.Anchored = true
+laserPart.CanCollide = false
+laserPart.Material = Enum.Material.Neon
+laserPart.Color = Color3.fromRGB(255, 55, 85)
+laserPart.Transparency = 1
+laserPart.Size = Vector3.new(0.14, 0.14, 1)
+laserPart.Parent = workspace
+
+local function updateLaser(startPos, endPos)
+	if not Config.LaserESP or not startPos or not endPos then
+		laserPart.Transparency = 1
+		return
+	end
+
+	local distance = (endPos - startPos).Magnitude
+	laserPart.Transparency = 0.2
+	laserPart.Size = Vector3.new(0.14, 0.14, distance)
+	laserPart.CFrame = CFrame.lookAt(startPos, endPos) * CFrame.new(0, 0, -distance / 2)
+end
+
+-- Chống đóng băng Ice & giữ di chuyển
+local function applyAntiFreeze()
+	local char = LocalPlayer.Character
+	if not char then return end
+
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	local root = char:FindFirstChild("HumanoidRootPart")
+
+	for _, obj in ipairs(char:GetDescendants()) do
+		if obj:IsA("BodyVelocity") or obj:IsA("BodyPosition") or obj:IsA("BodyGyro")
+			or obj:IsA("AlignPosition") or obj:IsA("LinearVelocity") then
+			obj:Destroy()
+		elseif obj:IsA("BasePart") and obj.Name:lower():find("ice") then
+			obj:Destroy()
+		end
+	end
+
+	if hum then
+		hum.PlatformStand = false
+		if hum.WalkSpeed < 16 then
+			hum.WalkSpeed = Config.DefaultWalkSpeed
+		end
+		if hum.JumpPower < 20 then
+			hum.UseJumpPower = true
+			hum.JumpPower = Config.DefaultJumpPower
+		end
+	end
+
+	if root and root.Anchored then
+		root.Anchored = false
+	end
+end
+
+-- Vòng lặp cập nhật mục tiêu & hiệu ứng
+RunService.RenderStepped:Connect(function()
+	local char = LocalPlayer.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	CurrentTargetRoot = getClosestPlayer()
+
+	if Config.AntiFreezeMove then
+		applyAntiFreeze()
+	end
+
+	if root and CurrentTargetRoot then
+		updateLaser(root.Position, CurrentTargetRoot.Position)
+	else
+		updateLaser(nil, nil)
+	end
+end)
