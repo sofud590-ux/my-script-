@@ -350,35 +350,73 @@ local noclip = toggle("Noclip", C_GOLD)
 local aimlock = toggle("ClickLock (Turn Only)", C_GOLD)
 local espToggle = toggle("ESP HP", C_GOLD_L)
 
--- Fly + JumpPower + Gravity (điều chỉnh riêng)
+-- Fly + JumpPower + Gravity (mobile-friendly, camera-relative)
 local flyVelocity, flyGyro
+local flyUpHeld, flyDownHeld = false, false
+
+-- Nút bay lên/xuống riêng cho mobile, chỉ hiện khi Fly bật
+local flyControls = Instance.new("Frame", gui)
+flyControls.Name = "MobileFlyControls"
+flyControls.Size = UDim2.new(0, 116, 0, 104)
+flyControls.Position = UDim2.new(1, -132, 1, -150)
+flyControls.BackgroundTransparency = 1
+flyControls.Visible = false
+flyControls.ZIndex = 20
+
+local function makeFlyHoldButton(label, position, callbackBegin, callbackEnd)
+    local button = Instance.new("TextButton", flyControls)
+    button.Size = UDim2.new(0, 52, 0, 44)
+    button.Position = position
+    button.BackgroundColor3 = C_PANEL
+    button.BackgroundTransparency = 0.12
+    button.Text = label
+    button.TextColor3 = C_GOLD_L
+    button.Font = Enum.Font.GothamBold
+    button.TextSize = 14
+    button.ZIndex = 21
+    button.AutoButtonColor = true
+    Instance.new("UICorner", button).CornerRadius = UDim.new(0, 9)
+    applyGoldBorder(button, 1.5, 0)
+    button.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+            callbackBegin()
+        end
+    end)
+    button.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+            callbackEnd()
+        end
+    end)
+    return button
+end
+
+makeFlyHoldButton("UP", UDim2.new(0, 0, 0, 0), function() flyUpHeld = true end, function() flyUpHeld = false end)
+makeFlyHoldButton("DOWN", UDim2.new(0, 58, 0, 0), function() flyDownHeld = true end, function() flyDownHeld = false end)
+
 local function stopFly()
-	if flyVelocity then flyVelocity:Destroy(); flyVelocity = nil end
-	if flyGyro then flyGyro:Destroy(); flyGyro = nil end
+    if flyVelocity then flyVelocity:Destroy(); flyVelocity = nil end
+    if flyGyro then flyGyro:Destroy(); flyGyro = nil end
+    flyUpHeld, flyDownHeld = false, false
+    flyControls.Visible = false
 end
 
 local function startFly(char)
-	stopFly()
-	local hrp = char and char:FindFirstChild("HumanoidRootPart")
-	if not hrp then return end
-	flyVelocity = Instance.new("BodyVelocity")
-	flyVelocity.Name = "MTGANO_FlyVelocity"
-	flyVelocity.MaxForce = Vector3.new(1e6, 1e6, 1e6)
-	flyVelocity.Velocity = Vector3.zero
-	flyVelocity.Parent = hrp
-	flyGyro = Instance.new("BodyGyro")
-	flyGyro.Name = "MTGANO_FlyGyro"
-	flyGyro.MaxTorque = Vector3.new(1e6, 1e6, 1e6)
-	flyGyro.P = 1e4
-	flyGyro.CFrame = workspace.CurrentCamera.CFrame
-	flyGyro.Parent = hrp
-end
-
-local function getVerticalInput()
-	local y = 0
-	if UIS:IsKeyDown(Enum.KeyCode.Space) then y += 1 end
-	if UIS:IsKeyDown(Enum.KeyCode.LeftControl) or UIS:IsKeyDown(Enum.KeyCode.C) then y -= 1 end
-	return y
+    stopFly()
+    local hrp = char and char:FindFirstChild("HumanoidRootPart")
+    if not hrp then return end
+    flyVelocity = Instance.new("BodyVelocity")
+    flyVelocity.Name = "MTGANO_FlyVelocity"
+    flyVelocity.MaxForce = Vector3.new(1e6, 1e6, 1e6)
+    flyVelocity.P = 1e4
+    flyVelocity.Velocity = Vector3.zero
+    flyVelocity.Parent = hrp
+    flyGyro = Instance.new("BodyGyro")
+    flyGyro.Name = "MTGANO_FlyGyro"
+    flyGyro.MaxTorque = Vector3.new(1e6, 1e6, 1e6)
+    flyGyro.P = 1e4
+    flyGyro.CFrame = workspace.CurrentCamera.CFrame
+    flyGyro.Parent = hrp
+    flyControls.Visible = UIS.TouchEnabled
 end
 
 local defaultGravity = workspace.Gravity
@@ -411,8 +449,16 @@ RS.RenderStepped:Connect(function()
 		if flyVelocity and flyGyro then
 			local camera = workspace.CurrentCamera
 			local move = hum and hum.MoveDirection or Vector3.zero
-			local horizontal = Vector3.new(move.X, 0, move.Z) * flySpeed
-			flyVelocity.Velocity = horizontal + Vector3.new(0, getVerticalInput() * flySpeed, 0)
+			-- Đổi joystick sang hệ trục camera để bay theo góc nhìn, kể cả khi camera ngước lên/cúi xuống.
+			local localMove = camera.CFrame:VectorToObjectSpace(move)
+			local forward = -localMove.Z
+			local strafe = localMove.X
+			local direction = camera.CFrame.LookVector * forward + camera.CFrame.RightVector * strafe
+			local vertical = getVerticalInput()
+			if flyUpHeld then vertical = vertical + 1 end
+			if flyDownHeld then vertical = vertical - 1 end
+			if direction.Magnitude > 1 then direction = direction.Unit end
+			flyVelocity.Velocity = direction * flySpeed + Vector3.new(0, vertical * flySpeed, 0)
 			flyGyro.CFrame = camera.CFrame
 		end
 	else
