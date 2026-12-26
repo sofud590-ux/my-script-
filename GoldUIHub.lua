@@ -207,28 +207,34 @@ layout.Padding = UDim.new(0, 5)
 layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 layout.SortOrder = Enum.SortOrder.LayoutOrder
 
--- Speed Box
-local speedBox = Instance.new("TextBox", body)
-speedBox.LayoutOrder = 1
-speedBox.Size = UDim2.new(0.92, 0, 0, 33)
-speedBox.PlaceholderText = "SPEED // NHẬP SỐ (VD: 35)"
-speedBox.PlaceholderColor3 = C_WHITE
-speedBox.Text = ""
-speedBox.BackgroundColor3 = C_PANEL
-speedBox.BackgroundTransparency = BTN_ALPHA
-speedBox.TextColor3 = C_GOLD
-speedBox.Font = Enum.Font.GothamBold
-speedBox.TextSize = 12
-speedBox.ClearTextOnFocus = false
-speedBox.BorderSizePixel = 0
-Instance.new("UICorner", speedBox).CornerRadius = UDim.new(0, 8)
-applyGoldBorder(speedBox, 1.5, 0.2, true)
+-- Các hàng thông số: tên chức năng bên trái, ô Number bên phải
+local function makeNumberRow(order, labelText, placeholder, defaultValue)
+	local row = Instance.new("Frame", body)
+	row.Name = labelText:gsub("%s+", "") .. "NumberRow"
+	row.LayoutOrder = order
+	row.Size = UDim2.new(0.92, 0, 0, 33)
+	row.BackgroundTransparency = 1
+	row.BorderSizePixel = 0
 
--- Ô nhập số dùng riêng cho từng tính năng
-local function makeNumberBox(order, placeholder, defaultValue)
-	local box = Instance.new("TextBox", body)
-	box.LayoutOrder = order
-	box.Size = UDim2.new(0.92, 0, 0, 30)
+	local label = Instance.new("TextLabel", row)
+	label.Name = "FeatureName"
+	label.Size = UDim2.new(0.46, -4, 1, 0)
+	label.Position = UDim2.new(0, 0, 0, 0)
+	label.BackgroundColor3 = C_PANEL
+	label.BackgroundTransparency = BTN_ALPHA
+	label.Text = labelText
+	label.TextColor3 = C_WHITE
+	label.Font = Enum.Font.GothamBold
+	label.TextSize = 11
+	label.BorderSizePixel = 0
+	label.TextWrapped = true
+	Instance.new("UICorner", label).CornerRadius = UDim.new(0, 8)
+	applyGoldBorder(label, 1.4, 0.3)
+
+	local box = Instance.new("TextBox", row)
+	box.Name = "NumberInput"
+	box.Size = UDim2.new(0.52, 0, 1, 0)
+	box.Position = UDim2.new(0.48, 0, 0, 0)
 	box.PlaceholderText = placeholder
 	box.PlaceholderColor3 = C_MUTED
 	box.Text = tostring(defaultValue)
@@ -236,18 +242,18 @@ local function makeNumberBox(order, placeholder, defaultValue)
 	box.BackgroundTransparency = BTN_ALPHA
 	box.TextColor3 = C_GOLD_L
 	box.Font = Enum.Font.GothamBold
-	box.TextSize = 12
+	box.TextSize = 11
 	box.ClearTextOnFocus = false
 	box.BorderSizePixel = 0
-	box.Text = tostring(defaultValue)
 	Instance.new("UICorner", box).CornerRadius = UDim.new(0, 8)
-	applyGoldBorder(box, 1.3, 0.25)
+	applyGoldBorder(box, 1.4, 0.2)
 	return box
 end
 
-local flySpeedBox = makeNumberBox(2, "FLY SPEED // nhập số", 50)
-local jumpPowerBox = makeNumberBox(3, "JUMP POWER // nhập số", 50)
-local gravityBox = makeNumberBox(4, "GRAVITY // nhập số", 196.2)
+local speedBox = makeNumberRow(1, "SPEED", "Number [1-99999]", 16)
+local flySpeedBox = makeNumberRow(2, "FLY SPEED", "Number [1-99999]", 50)
+local jumpPowerBox = makeNumberRow(3, "JUMP POWER", "Number [1-99999]", 50)
+local gravityBox = makeNumberRow(4, "GRAVITY", "Number [1-99999]", 196.2)
 
 -- Toggle Creator
 local orderCounter = 5
