@@ -3,19 +3,6 @@ local plr = game.Players.LocalPlayer
 local RS = game:GetService("RunService")
 local UIS = game:GetService("UserInputService")
 
--- ================== ẢNH NỀN TỪ GITHUB ==================
-local IMAGE_URL = "https://raw.githubusercontent.com/sofud590-ux/my-script-/main/images%20(1).jpeg"
-
-local CAPRI_IMAGE
-if writefile and getcustomasset then
-	local ok, asset = pcall(function()
-		writefile("mtgano_capri.jpg", game:HttpGet(IMAGE_URL))
-		return getcustomasset("mtgano_capri.jpg")
-	end)
-	if ok then CAPRI_IMAGE = asset end
-end
--- =======================================================
-
 -- Bảng màu GOLDEN
 local C_BG        = Color3.fromRGB(14, 11, 6)
 local C_PANEL     = Color3.fromRGB(26, 20, 8)
@@ -28,211 +15,65 @@ local C_MUTED     = Color3.fromRGB(200, 180, 130)
 -- Độ trong suốt của các nút: 0 = đặc, 1 = trong suốt hoàn toàn
 local BTN_ALPHA   = 0.7
 
--- Tốc độ di chuyển UI: càng NHỎ càng chậm và mượt (gợi ý 4 - 10)
-local SMOOTH_SPEED = 5
-
 -- Màu ESP theo % HP
 local HP_GREEN    = Color3.fromRGB(20, 255, 120)
 local HP_YELLOW   = Color3.fromRGB(255, 225, 30)
 local HP_RED      = Color3.fromRGB(255, 45, 70)
 
--- Dải màu vàng kim chạy vòng
-local GOLD_SEQ = ColorSequence.new({
-	ColorSequenceKeypoint.new(0.00, C_GOLD_D),
-	ColorSequenceKeypoint.new(0.25, C_GOLD_L),
-	ColorSequenceKeypoint.new(0.50, C_GOLD),
-	ColorSequenceKeypoint.new(0.75, C_GOLD_L),
-	ColorSequenceKeypoint.new(1.00, C_GOLD_D),
-})
-
--- Danh sách UIGradient viền để xoay đồng bộ
-local cyberGradients = {}
-local function applyGoldBorder(obj, thickness, transparency, reverse)
+-- Viền vàng tĩnh
+local function applyGoldBorder(obj, thickness, transparency)
 	local stroke = Instance.new("UIStroke")
 	stroke.Thickness = thickness or 1.6
 	stroke.Transparency = transparency or 0
 	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	stroke.Color = Color3.new(1, 1, 1)
+	stroke.Color = C_GOLD
 	stroke.Parent = obj
-
-	local grad = Instance.new("UIGradient")
-	grad.Color = GOLD_SEQ
-	grad.Parent = stroke
-
-	table.insert(cyberGradients, { grad = grad, reverse = reverse or false })
 	return stroke
 end
 
--- GLOW phát sáng: nhiều lớp vàng mờ dần ra ngoài, nhấp nháy nhẹ
-local glowLayers = {}
-local function addGlow(parent, layers, step, circle, radius)
-	for i = layers, 1, -1 do
-		local g = Instance.new("Frame")
-		g.Name = "Glow" .. i
-		g.AnchorPoint = Vector2.new(0.5, 0.5)
-		g.Position = UDim2.new(0.5, 0, 0.5, 0)
-		g.Size = UDim2.new(1, step * 2 * i, 1, step * 2 * i)
-		g.BackgroundColor3 = C_GOLD
-		g.BorderSizePixel = 0
-		g.Active = false
-		g.ZIndex = 0
-		g.Parent = parent
+-- Kéo thả 1 ngón, không ra ngoài màn hình
+local function makeDraggable(frame, handle)
+	local active, startInput, startPos, target, glide
 
-		local c = Instance.new("UICorner", g)
-		c.CornerRadius = circle and UDim.new(1, 0) or UDim.new(0, (radius or 12) + step * i)
-
-		local base = 0.78 + (i - 1) * (0.2 / layers)
-		g.BackgroundTransparency = base
-		table.insert(glowLayers, { obj = g, base = base })
-	end
-end
-
--- Hạt lấp lánh ✦ nhấp nháy
-local sparkles = {}
-local function addSparkles(parent, count, zIdx)
-	local holder = Instance.new("Frame")
-	holder.Name = "Sparkles"
-	holder.Size = UDim2.new(1, 0, 1, 0)
-	holder.BackgroundTransparency = 1
-	holder.Active = false
-	holder.ZIndex = zIdx
-	holder.Parent = parent
-
-	for _ = 1, count do
-		local s = Instance.new("TextLabel")
-		s.Text = "✦"
-		s.Font = Enum.Font.GothamBold
-		s.TextColor3 = C_GOLD_L
-		s.TextSize = math.random(8, 15)
-		s.BackgroundTransparency = 1
-		s.Size = UDim2.new(0, 16, 0, 16)
-		s.Position = UDim2.new(math.random(), -8, math.random(), -8)
-		s.ZIndex = zIdx
-		s.TextTransparency = 1
-		s.Parent = holder
-		table.insert(sparkles, {
-			obj = s,
-			phase = math.random() * 6.28,
-			speed = 1.5 + math.random() * 2.5,
-		})
-	end
-end
-
--- ================== KÉO THẢ: 1 NGÓN, CHẬM MƯỢT, KHÔNG RA NGOÀI MÀN HÌNH ==================
-
--- Theo dõi các ngón tay đang chạm màn hình
-local touchSet = {}
-UIS.InputBegan:Connect(function(input)
-	if input.UserInputType == Enum.UserInputType.Touch then
-		touchSet[input] = true
-	end
-end)
-UIS.InputEnded:Connect(function(input)
-	if input.UserInputType == Enum.UserInputType.Touch then
-		touchSet[input] = nil
-	end
-end)
-
--- Đếm số ngón khác (ngoài ngón "except") đang chạm
-local function otherTouches(except)
-	local n = 0
-	for t in pairs(touchSet) do
-		if t.UserInputState == Enum.UserInputState.End or t.UserInputState == Enum.UserInputState.Cancel then
-			touchSet[t] = nil
-		elseif t ~= except then
-			n += 1
-		end
-	end
-	return n
-end
-
--- Giữ UI luôn nằm trong màn hình
-local function clampTarget(frame, target)
-	local screenGui = frame:FindFirstAncestorOfClass("ScreenGui")
-	if not screenGui then
-		return target
-	end
-	local screen = screenGui.AbsoluteSize
-	local w, h = frame.Size.X.Offset, frame.Size.Y.Offset
-	local px = target.X.Scale * screen.X + target.X.Offset
-	local py = target.Y.Scale * screen.Y + target.Y.Offset
-	local cx = math.clamp(px, 0, math.max(0, screen.X - w))
-	local cy = math.clamp(py, 0, math.max(0, screen.Y - h))
-	if cx ~= px or cy ~= py then
-		return UDim2.fromOffset(cx, cy)
-	end
-	return target
-end
-
-local function makeDraggable(frame, dragHandle)
-	dragHandle = dragHandle or frame
-	local dragging = false
-	local activeInput, dragInput, dragStart, startPos
-	local target = frame.Position
-
-	dragHandle.InputBegan:Connect(function(input)
-		local isMouse = input.UserInputType == Enum.UserInputType.MouseButton1
-		local isTouch = input.UserInputType == Enum.UserInputType.Touch
-		if not (isMouse or isTouch) then
-			return
-		end
-		-- Có ngón khác đang chạm (2-3 ngón) thì KHÔNG kéo
-		if isTouch and otherTouches(input) > 0 then
-			return
-		end
-
-		dragging = true
-		activeInput = input
-		dragInput = input
-		dragStart = input.Position
-		startPos = target
-
-		input.Changed:Connect(function()
-			if input.UserInputState == Enum.UserInputState.End then
-				dragging = false
+	-- trượt mượt tới đích, tới nơi thì tự ngắt nên không tốn máy
+	local function slide()
+		if glide then return end
+		glide = RS.RenderStepped:Connect(function(dt)
+			frame.Position = frame.Position:Lerp(target, 1 - math.exp(-10 * dt))
+			if not active and (frame.AbsolutePosition - frame.Parent.AbsolutePosition
+				- Vector2.new(target.X.Offset, target.Y.Offset)).Magnitude < 1 then
+				frame.Position = target
+				glide:Disconnect()
+				glide = nil
 			end
 		end)
+	end
+
+	handle.InputBegan:Connect(function(input)
+		local t = input.UserInputType
+		if not active and (t == Enum.UserInputType.Touch or t == Enum.UserInputType.MouseButton1) then
+			active, startInput, startPos = input, input.Position, frame.AbsolutePosition - frame.Parent.AbsolutePosition
+		end
 	end)
 
 	UIS.InputChanged:Connect(function(input)
-		if not dragging or not activeInput then
-			return
-		end
-		if activeInput.UserInputType == Enum.UserInputType.Touch then
-			-- chỉ nhận chuyển động của đúng ngón đã bắt đầu kéo
-			if input == activeInput then
-				dragInput = input
-			end
-		elseif input.UserInputType == Enum.UserInputType.MouseMovement then
-			dragInput = input
+		if not active then return end
+		if input == active or input.UserInputType == Enum.UserInputType.MouseMovement then
+			local delta = input.Position - startInput
+			local screen = frame.Parent.AbsoluteSize
+			target = UDim2.fromOffset(
+				math.clamp(startPos.X + delta.X, 0, math.max(0, screen.X - frame.Size.X.Offset)),
+				math.clamp(startPos.Y + delta.Y, 0, math.max(0, screen.Y - frame.Size.Y.Offset)))
+			slide()
 		end
 	end)
 
-	RS.RenderStepped:Connect(function(dt)
-		if dragging and activeInput then
-			-- Thêm ngón thứ 2/3 xuống thì hủy kéo, UI đứng yên
-			if activeInput.UserInputType == Enum.UserInputType.Touch and otherTouches(activeInput) > 0 then
-				dragging = false
-			elseif dragInput then
-				local delta = dragInput.Position - dragStart
-				target = UDim2.new(
-					startPos.X.Scale,
-					startPos.X.Offset + delta.X,
-					startPos.Y.Scale,
-					startPos.Y.Offset + delta.Y
-				)
-			end
+	UIS.InputEnded:Connect(function(input)
+		if input == active or (active and input.UserInputType == Enum.UserInputType.MouseButton1) then
+			active = nil
 		end
-
-		-- Luôn giữ đích đến trong màn hình (kể cả lỡ tay ném ra ngoài)
-		target = clampTarget(frame, target)
-
-		local alpha = 1 - math.exp(-SMOOTH_SPEED * dt)
-		frame.Position = frame.Position:Lerp(target, alpha)
 	end)
 end
-
--- =============================================================================================
 
 -- Nút nhỏ HÌNH TRÒN (ảnh bên trong + viền vàng xoay + glow + lấp lánh)
 local function createCircleButton(parent, name, text, sizePx, pos)
@@ -244,9 +85,6 @@ local function createCircleButton(parent, name, text, sizePx, pos)
 	root.Active = true
 	root.Parent = parent
 
-	-- Glow nằm sau hình tròn
-	addGlow(root, 5, 3, true)
-
 	local holder = Instance.new("Frame", root)
 	holder.Name = "Circle"
 	holder.Size = UDim2.new(1, 0, 1, 0)
@@ -254,29 +92,13 @@ local function createCircleButton(parent, name, text, sizePx, pos)
 	holder.BorderSizePixel = 0
 	holder.ClipsDescendants = true
 	Instance.new("UICorner", holder).CornerRadius = UDim.new(1, 0)
-	applyGoldBorder(holder, 2, 0, false)
-
-	if CAPRI_IMAGE then
-		local img = Instance.new("ImageLabel", holder)
-		img.Name = "CircleImage"
-		img.Size = UDim2.new(1, 0, 1, 0)
-		img.BackgroundTransparency = 1
-		img.Image = CAPRI_IMAGE
-		img.ImageTransparency = 0.25
-		img.ScaleType = Enum.ScaleType.Crop
-		img.ZIndex = 1
-		Instance.new("UICorner", img).CornerRadius = UDim.new(1, 0)
-	end
-
-	addSparkles(holder, 3, 3)
+	applyGoldBorder(holder, 2, 0)
 
 	local btn = Instance.new("TextButton")
 	btn.Size = UDim2.new(1, 0, 1, 0)
 	btn.BackgroundTransparency = 1
 	btn.Text = text
 	btn.TextColor3 = C_GOLD_L
-	btn.TextStrokeTransparency = 0.2
-	btn.TextStrokeColor3 = C_BG
 	btn.Font = Enum.Font.GothamBlack
 	btn.TextSize = 8
 	btn.ZIndex = 5
@@ -285,32 +107,6 @@ local function createCircleButton(parent, name, text, sizePx, pos)
 
 	return root, btn
 end
-
--- Xoay viền vàng + nhấp nháy hạt lấp lánh + glow đập nhẹ
-RS.RenderStepped:Connect(function(dt)
-	for _, item in ipairs(cyberGradients) do
-		if item.grad and item.grad.Parent then
-			local dir = item.reverse and -1 or 1
-			item.grad.Rotation = (item.grad.Rotation + dt * 75 * dir) % 360
-		end
-	end
-
-	local t = os.clock()
-	for _, sp in ipairs(sparkles) do
-		if sp.obj and sp.obj.Parent then
-			local v = math.sin(t * sp.speed + sp.phase)
-			sp.obj.TextTransparency = v > 0 and (1 - v) or 1
-			sp.obj.Rotation = (t * 40) % 360
-		end
-	end
-
-	local pulse = 0.5 + 0.5 * math.sin(t * 2)
-	for _, gl in ipairs(glowLayers) do
-		if gl.obj and gl.obj.Parent then
-			gl.obj.BackgroundTransparency = math.min(1, gl.base + 0.07 * (1 - pulse))
-		end
-	end
-end)
 
 -- Xóa UI cũ nếu chạy lại
 local oldGui = game.CoreGui:FindFirstChild("MTGANO_Capri_UI")
@@ -325,40 +121,24 @@ gui.ResetOnSpawn = false
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 gui.Parent = game.CoreGui
 
--- Khung gốc (chứa glow + khung chính, không cắt nên glow tràn ra ngoài)
+-- Khung gốc
 local mainRoot = Instance.new("Frame", gui)
 mainRoot.Name = "MainRoot"
 mainRoot.Size = UDim2.new(0, 264, 0, 244)
 mainRoot.Position = UDim2.new(0.56, 0, 0.14, 0)
 mainRoot.BackgroundTransparency = 1
 
--- Glow phát sáng cho UI to
-addGlow(mainRoot, 6, 4, false, 12)
-
 -- Khung chính
 local main = Instance.new("Frame", mainRoot)
 main.Name = "MainHub"
 main.Size = UDim2.new(1, 0, 1, 0)
 main.BackgroundColor3 = C_BG
-main.BackgroundTransparency = 0.08
+main.BackgroundTransparency = 0
 main.BorderSizePixel = 0
 main.Active = true
 main.ClipsDescendants = true
 Instance.new("UICorner", main).CornerRadius = UDim.new(0, 12)
 applyGoldBorder(main, 2, 0, false)
-
--- Ảnh nền
-if CAPRI_IMAGE then
-	local bg = Instance.new("ImageLabel", main)
-	bg.Name = "CapriBackground"
-	bg.Size = UDim2.new(1, 0, 1, 0)
-	bg.BackgroundTransparency = 1
-	bg.Image = CAPRI_IMAGE
-	bg.ImageTransparency = 0.35 -- 0 = rõ nhất, 1 = ẩn
-	bg.ScaleType = Enum.ScaleType.Crop
-	bg.ZIndex = 0
-	Instance.new("UICorner", bg).CornerRadius = UDim.new(0, 12)
-end
 
 -- Header
 local header = Instance.new("Frame", main)
@@ -375,8 +155,6 @@ title.Position = UDim2.new(0, 0, 0, 0)
 title.BackgroundTransparency = 1
 title.Text = "MTGANO  //  CAPRI"
 title.TextColor3 = C_GOLD
-title.TextStrokeTransparency = 0.5
-title.TextStrokeColor3 = C_BG
 title.TextXAlignment = Enum.TextXAlignment.Left
 title.Font = Enum.Font.GothamBlack
 title.TextSize = 14
@@ -387,8 +165,6 @@ subTag.Position = UDim2.new(0, 0, 0, 16)
 subTag.BackgroundTransparency = 1
 subTag.Text = "[GOLDEN V1]"
 subTag.TextColor3 = C_GOLD_L
-subTag.TextStrokeTransparency = 0.5
-subTag.TextStrokeColor3 = C_BG
 subTag.TextXAlignment = Enum.TextXAlignment.Left
 subTag.Font = Enum.Font.Code
 subTag.TextSize = 10
@@ -411,15 +187,8 @@ applyGoldBorder(hide, 1.5, 0.1, true)
 local divider = Instance.new("Frame", main)
 divider.Size = UDim2.new(0.92, 0, 0, 2)
 divider.Position = UDim2.new(0.04, 0, 0, 38)
-divider.BackgroundColor3 = Color3.new(1, 1, 1)
+divider.BackgroundColor3 = C_GOLD
 divider.BorderSizePixel = 0
-local divGrad = Instance.new("UIGradient", divider)
-divGrad.Color = ColorSequence.new({
-	ColorSequenceKeypoint.new(0, C_GOLD_D),
-	ColorSequenceKeypoint.new(0.5, C_GOLD_L),
-	ColorSequenceKeypoint.new(1, C_GOLD_D),
-})
-
 -- Nút nhỏ hình tròn để mở lại UI (44px)
 local restoreRoot, restore = createCircleButton(gui, "RestoreCircleBtn", "MTGANO", 44, UDim2.new(0.62, 0, 0.45, 0))
 restoreRoot.Visible = false
@@ -456,8 +225,6 @@ speedBox.PlaceholderColor3 = C_WHITE
 speedBox.Text = ""
 speedBox.BackgroundColor3 = C_PANEL
 speedBox.BackgroundTransparency = BTN_ALPHA
-speedBox.TextStrokeTransparency = 0.4
-speedBox.TextStrokeColor3 = C_BG
 speedBox.TextColor3 = C_GOLD
 speedBox.Font = Enum.Font.GothamBold
 speedBox.TextSize = 12
@@ -477,8 +244,6 @@ local function toggle(name, accentColor)
 	b.Text = name .. " : OFF"
 	b.BackgroundColor3 = C_PANEL
 	b.BackgroundTransparency = BTN_ALPHA
-	b.TextStrokeTransparency = 0.4
-	b.TextStrokeColor3 = C_BG
 	b.TextColor3 = C_WHITE
 	b.Font = Enum.Font.GothamBold
 	b.TextSize = 12
@@ -512,9 +277,6 @@ local infJump = toggle("Infinite Jump", C_GOLD_L)
 local noclip = toggle("Noclip", C_GOLD)
 local aimlock = toggle("ClickLock (Turn Only)", C_GOLD)
 local espToggle = toggle("ESP HP", C_GOLD_L)
-
--- Hạt lấp lánh phủ lên khung chính
-addSparkles(main, 16, 3)
 
 -- Speed
 RS.RenderStepped:Connect(function()
@@ -634,7 +396,6 @@ RS.RenderStepped:Connect(function()
 				txt.Name = "TextLabel"
 				txt.Size = UDim2.new(1, 0, 1, 0)
 				txt.BackgroundTransparency = 1
-				txt.TextStrokeColor3 = C_BG
 				txt.Font = Enum.Font.GothamBold
 				txt.TextSize = 11
 			else
@@ -647,11 +408,9 @@ RS.RenderStepped:Connect(function()
 				if dist <= NAME_SHOW_DIST then
 					txt.Text = p.Name .. " [" .. math.floor(dist) .. "m]"
 					txt.TextTransparency = 0
-					txt.TextStrokeTransparency = 0.2
 				else
 					txt.Text = ""
 					txt.TextTransparency = 1
-					txt.TextStrokeTransparency = 1
 				end
 			end
 		else
