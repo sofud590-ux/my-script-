@@ -195,104 +195,151 @@ restore.MouseButton1Click:Connect(function()
 	restoreRoot.Visible = false
 end)
 
--- Khu vực nút
+-- Khu vực chuyển tab: MAIN / NUMBER
 local body = Instance.new("Frame", main)
 body.Name = "Body"
 body.Size = UDim2.new(1, 0, 0, 440)
 body.Position = UDim2.new(0, 0, 0, 45)
 body.BackgroundTransparency = 1
 
-local layout = Instance.new("UIListLayout", body)
-layout.Padding = UDim.new(0, 5)
-layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-layout.SortOrder = Enum.SortOrder.LayoutOrder
+local tabBar = Instance.new("Frame", body)
+tabBar.Name = "TabBar"
+tabBar.Size = UDim2.new(0.92, 0, 0, 32)
+tabBar.Position = UDim2.new(0.04, 0, 0, 0)
+tabBar.BackgroundTransparency = 1
 
--- Các hàng thông số: tên chức năng bên trái, ô Number bên phải
-local function makeNumberRow(order, labelText, placeholder, defaultValue)
-	local row = Instance.new("Frame", body)
-	row.Name = labelText:gsub("%s+", "") .. "NumberRow"
-	row.LayoutOrder = order
-	row.Size = UDim2.new(0.92, 0, 0, 33)
-	row.BackgroundTransparency = 1
-	row.BorderSizePixel = 0
+local tabLayout = Instance.new("UIListLayout", tabBar)
+tabLayout.FillDirection = Enum.FillDirection.Horizontal
+tabLayout.Padding = UDim.new(0, 6)
+tabLayout.SortOrder = Enum.SortOrder.LayoutOrder
 
-	local label = Instance.new("TextLabel", row)
-	label.Name = "FeatureName"
-	label.Size = UDim2.new(0.46, -4, 1, 0)
-	label.Position = UDim2.new(0, 0, 0, 0)
-	label.BackgroundColor3 = C_PANEL
-	label.BackgroundTransparency = BTN_ALPHA
-	label.Text = labelText
-	label.TextColor3 = C_WHITE
-	label.Font = Enum.Font.GothamBold
-	label.TextSize = 11
-	label.BorderSizePixel = 0
-	label.TextWrapped = true
-	Instance.new("UICorner", label).CornerRadius = UDim.new(0, 8)
-	applyGoldBorder(label, 1.4, 0.3)
-
-	local box = Instance.new("TextBox", row)
-	box.Name = "NumberInput"
-	box.Size = UDim2.new(0.52, 0, 1, 0)
-	box.Position = UDim2.new(0.48, 0, 0, 0)
-	box.PlaceholderText = placeholder
-	box.PlaceholderColor3 = C_MUTED
-	box.Text = tostring(defaultValue)
-	box.BackgroundColor3 = C_PANEL
-	box.BackgroundTransparency = BTN_ALPHA
-	box.TextColor3 = C_GOLD_L
-	box.Font = Enum.Font.GothamBold
-	box.TextSize = 11
-	box.ClearTextOnFocus = false
-	box.BorderSizePixel = 0
-	Instance.new("UICorner", box).CornerRadius = UDim.new(0, 8)
-	applyGoldBorder(box, 1.4, 0.2)
-	return box
+local function makeTabButton(text, order)
+    local b = Instance.new("TextButton", tabBar)
+    b.Name = text .. "Tab"
+    b.LayoutOrder = order
+    b.Size = UDim2.new(0.5, -3, 1, 0)
+    b.Text = text
+    b.BackgroundColor3 = C_PANEL
+    b.BackgroundTransparency = BTN_ALPHA
+    b.TextColor3 = C_GOLD_L
+    b.Font = Enum.Font.GothamBlack
+    b.TextSize = 12
+    b.BorderSizePixel = 0
+    Instance.new("UICorner", b).CornerRadius = UDim.new(0, 8)
+    local stroke = applyGoldBorder(b, 1.5, 0.25)
+    return b, stroke
 end
 
-local speedBox = makeNumberRow(1, "SPEED", "Number [1-99999]", 16)
-local flySpeedBox = makeNumberRow(2, "FLY SPEED", "Number [1-99999]", 50)
-local jumpPowerBox = makeNumberRow(3, "JUMP POWER", "Number [1-99999]", 50)
-local gravityBox = makeNumberRow(4, "GRAVITY", "Number [1-99999]", 196.2)
+local mainTab, mainTabStroke = makeTabButton("MAIN", 1)
+local numberTab, numberTabStroke = makeTabButton("NUMBER", 2)
 
--- Toggle Creator
-local orderCounter = 5
+local function makePage(name)
+    local page = Instance.new("Frame", body)
+    page.Name = name
+    page.Size = UDim2.new(1, 0, 1, -40)
+    page.Position = UDim2.new(0, 0, 0, 40)
+    page.BackgroundTransparency = 1
+    page.Visible = false
+    local list = Instance.new("UIListLayout", page)
+    list.Padding = UDim.new(0, 5)
+    list.HorizontalAlignment = Enum.HorizontalAlignment.Center
+    list.SortOrder = Enum.SortOrder.LayoutOrder
+    return page
+end
+
+local mainPage = makePage("MainPage")
+local numberPage = makePage("NumberPage")
+
+local function showTab(which)
+    local showMain = which == "MAIN"
+    mainPage.Visible = showMain
+    numberPage.Visible = not showMain
+    mainTab.TextColor3 = showMain and C_GOLD or C_GOLD_L
+    numberTab.TextColor3 = showMain and C_GOLD_L or C_GOLD
+    mainTabStroke.Transparency = showMain and 0 or 0.35
+    numberTabStroke.Transparency = showMain and 0.35 or 0
+end
+
+mainTab.MouseButton1Click:Connect(function() showTab("MAIN") end)
+numberTab.MouseButton1Click:Connect(function() showTab("NUMBER") end)
+showTab("MAIN")
+
+-- Các ô nhập thông số nằm riêng trong tab NUMBER
+local speedBox = Instance.new("TextBox", numberPage)
+speedBox.LayoutOrder = 1
+speedBox.Size = UDim2.new(0.92, 0, 0, 33)
+speedBox.PlaceholderText = "SPEED // NHẬP SỐ (VD: 35)"
+speedBox.PlaceholderColor3 = C_WHITE
+speedBox.Text = ""
+speedBox.BackgroundColor3 = C_PANEL
+speedBox.BackgroundTransparency = BTN_ALPHA
+speedBox.TextColor3 = C_GOLD
+speedBox.Font = Enum.Font.GothamBold
+speedBox.TextSize = 12
+speedBox.ClearTextOnFocus = false
+speedBox.BorderSizePixel = 0
+Instance.new("UICorner", speedBox).CornerRadius = UDim.new(0, 8)
+applyGoldBorder(speedBox, 1.5, 0.2)
+
+local function makeNumberBox(order, placeholder, defaultValue)
+    local box = Instance.new("TextBox", numberPage)
+    box.LayoutOrder = order
+    box.Size = UDim2.new(0.92, 0, 0, 33)
+    box.PlaceholderText = placeholder
+    box.PlaceholderColor3 = C_MUTED
+    box.Text = tostring(defaultValue)
+    box.BackgroundColor3 = C_PANEL
+    box.BackgroundTransparency = BTN_ALPHA
+    box.TextColor3 = C_GOLD_L
+    box.Font = Enum.Font.GothamBold
+    box.TextSize = 12
+    box.ClearTextOnFocus = false
+    box.BorderSizePixel = 0
+    Instance.new("UICorner", box).CornerRadius = UDim.new(0, 8)
+    applyGoldBorder(box, 1.3, 0.25)
+    return box
+end
+
+local flySpeedBox = makeNumberBox(2, "FLY SPEED // nhập số", 50)
+local jumpPowerBox = makeNumberBox(3, "JUMP POWER // nhập số", 50)
+local gravityBox = makeNumberBox(4, "GRAVITY // nhập số", 196.2)
+
+-- Các nút chức năng nằm riêng trong tab MAIN
+local orderCounter = 1
 local function toggle(name, accentColor)
-	accentColor = accentColor or C_GOLD
-	local b = Instance.new("TextButton", body)
-	b.LayoutOrder = orderCounter
-	orderCounter += 1
-	b.Size = UDim2.new(0.92, 0, 0, 33)
-	b.Text = name .. " : OFF"
-	b.BackgroundColor3 = C_PANEL
-	b.BackgroundTransparency = BTN_ALPHA
-	b.TextColor3 = C_WHITE
-	b.Font = Enum.Font.GothamBold
-	b.TextSize = 12
-	b.BorderSizePixel = 0
-	Instance.new("UICorner", b).CornerRadius = UDim.new(0, 8)
+    accentColor = accentColor or C_GOLD
+    local b = Instance.new("TextButton", mainPage)
+    b.LayoutOrder = orderCounter
+    orderCounter += 1
+    b.Size = UDim2.new(0.92, 0, 0, 33)
+    b.Text = name .. " : OFF"
+    b.BackgroundColor3 = C_PANEL
+    b.BackgroundTransparency = BTN_ALPHA
+    b.TextColor3 = C_WHITE
+    b.Font = Enum.Font.GothamBold
+    b.TextSize = 12
+    b.BorderSizePixel = 0
+    Instance.new("UICorner", b).CornerRadius = UDim.new(0, 8)
 
-	local bStroke = applyGoldBorder(b, 1.4, 0.35, orderCounter % 2 == 0)
-
-	local state = false
-	b.MouseButton1Click:Connect(function()
-		state = not state
-		if state then
-			b.Text = name .. " : ON"
-			b.TextColor3 = accentColor
-			b.BackgroundColor3 = Color3.fromRGB(60, 42, 8)
-			bStroke.Transparency = 0
-			bStroke.Thickness = 1.9
-		else
-			b.Text = name .. " : OFF"
-			b.TextColor3 = C_WHITE
-			b.BackgroundColor3 = C_PANEL
-			bStroke.Transparency = 0.35
-			bStroke.Thickness = 1.4
-		end
-	end)
-
-	return function() return state end
+    local bStroke = applyGoldBorder(b, 1.4, 0.35)
+    local state = false
+    b.MouseButton1Click:Connect(function()
+        state = not state
+        if state then
+            b.Text = name .. " : ON"
+            b.TextColor3 = accentColor
+            b.BackgroundColor3 = Color3.fromRGB(60, 42, 8)
+            bStroke.Transparency = 0
+            bStroke.Thickness = 1.9
+        else
+            b.Text = name .. " : OFF"
+            b.TextColor3 = C_WHITE
+            b.BackgroundColor3 = C_PANEL
+            bStroke.Transparency = 0.35
+            bStroke.Thickness = 1.4
+        end
+    end)
+    return function() return state end
 end
 
 local flyToggle = toggle("Fly", C_GOLD_L)
