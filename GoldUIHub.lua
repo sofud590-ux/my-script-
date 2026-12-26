@@ -350,11 +350,36 @@ local noclip = toggle("Noclip", C_GOLD)
 local aimlock = toggle("ClickLock (Turn Only)", C_GOLD)
 local espToggle = toggle("ESP HP", C_GOLD_L)
 
--- Fly + JumpPower + Gravity (mobile-friendly, camera-relative)
+-- Fly + JumpPower + Gravity (Infinite Yield-style, mobile friendly)
 local flyVelocity, flyGyro
 local flyUpHeld, flyDownHeld = false, false
+local flyHumanoid = nil
+local oldPlatformStand, oldAutoRotate
+local playerControls
 
--- Nút bay lên/xuống riêng cho mobile, chỉ hiện khi Fly bật
+-- Lấy vector joystick trực tiếp từ PlayerModule để hoạt động ổn định trên mobile.
+pcall(function()
+    local playerModule = plr.PlayerScripts:WaitForChild("PlayerModule")
+    local controls = require(playerModule):GetControls()
+    playerControls = controls
+end)
+
+local function getFlyMoveVector(hum)
+    if playerControls then
+        local ok, move = pcall(function() return playerControls:GetMoveVector() end)
+        if ok and typeof(move) == "Vector3" then return move end
+    end
+    -- Fallback: chuyển MoveDirection thế giới về trục camera nằm ngang.
+    local camera = workspace.CurrentCamera
+    local worldMove = hum and hum.MoveDirection or Vector3.zero
+    local look = Vector3.new(camera.CFrame.LookVector.X, 0, camera.CFrame.LookVector.Z)
+    local right = Vector3.new(camera.CFrame.RightVector.X, 0, camera.CFrame.RightVector.Z)
+    if look.Magnitude > 0 then look = look.Unit end
+    if right.Magnitude > 0 then right = right.Unit end
+    return Vector3.new(worldMove:Dot(right), 0, -worldMove:Dot(look))
+end
+
+-- Nút bay lên/xuống riêng cho mobile, chỉ hiện khi Fly bật.
 local flyControls = Instance.new("Frame", gui)
 flyControls.Name = "MobileFlyControls"
 flyControls.Size = UDim2.new(0, 116, 0, 104)
@@ -396,6 +421,13 @@ makeFlyHoldButton("DOWN", UDim2.new(0, 58, 0, 0), function() flyDownHeld = true 
 local function stopFly()
     if flyVelocity then flyVelocity:Destroy(); flyVelocity = nil end
     if flyGyro then flyGyro:Destroy(); flyGyro = nil end
+    if flyHumanoid and flyHumanoid.Parent then
+        flyHumanoid.PlatformStand = oldPlatformStand or false
+        flyHumanoid.AutoRotate = (oldAutoRotate ~= nil) and oldAutoRotate or true
+        pcall(function() flyHumanoid:ChangeState(Enum.HumanoidStateType.GettingUp) end)
+    end
+    flyHumanoid = nil
+    oldPlatformStand, oldAutoRotate = nil, nil
     flyUpHeld, flyDownHeld = false, false
     flyControls.Visible = false
 end
@@ -403,13 +435,22 @@ end
 local function startFly(char)
     stopFly()
     local hrp = char and char:FindFirstChild("HumanoidRootPart")
-    if not hrp then return end
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    if not hrp or not hum then return end
+
+    flyHumanoid = hum
+    oldPlatformStand = hum.PlatformStand
+    oldAutoRotate = hum.AutoRotate
+    hum.AutoRotate = false
+    hum.PlatformStand = true
+
     flyVelocity = Instance.new("BodyVelocity")
     flyVelocity.Name = "MTGANO_FlyVelocity"
     flyVelocity.MaxForce = Vector3.new(1e6, 1e6, 1e6)
     flyVelocity.P = 1e4
     flyVelocity.Velocity = Vector3.zero
     flyVelocity.Parent = hrp
+
     flyGyro = Instance.new("BodyGyro")
     flyGyro.Name = "MTGANO_FlyGyro"
     flyGyro.MaxTorque = Vector3.new(1e6, 1e6, 1e6)
@@ -423,51 +464,46 @@ local defaultGravity = workspace.Gravity
 local defaultJumpPower = nil
 
 RS.RenderStepped:Connect(function()
-	local char = plr.Character
-	local hum = char and char:FindFirstChildOfClass("Humanoid")
-	local flySpeed = math.clamp(tonumber(flySpeedBox.Text) or 50, 0, 300)
-	local jumpPower = math.clamp(tonumber(jumpPowerBox.Text) or 50, 0, 300)
-	local gravity = math.clamp(tonumber(gravityBox.Text) or 196.2, 0, 500)
+    local char = plr.Character
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    local flySpeed = math.clamp(tonumber(flySpeedBox.Text) or 50, 0, 300)
+    local jumpPower = math.clamp(tonumber(jumpPowerBox.Text) or 50, 0, 300)
+    local gravity = math.clamp(tonumber(gravityBox.Text) or 196.2, 0, 500)
 
-	if hum then
-		if defaultJumpPower == nil then defaultJumpPower = hum.JumpPower end
-		if jumpToggle() then
-			hum.UseJumpPower = true
-			hum.JumpPower = jumpPower
-		else
-			hum.JumpPower = defaultJumpPower
-		end
-	end
-	if gravityToggle() then
-		workspace.Gravity = gravity
-	else
-		workspace.Gravity = defaultGravity
-	end
+    if hum then
+        if defaultJumpPower == nil then defaultJumpPower = hum.JumpPower end
+        if jumpToggle() then
+            hum.UseJumpPower = true
+            hum.JumpPower = jumpPower
+        else
+            hum.JumpPower = defaultJumpPower
+        end
+    end
+    if gravityToggle() then
+        workspace.Gravity = gravity
+    else
+        workspace.Gravity = defaultGravity
+    end
 
-	if flyToggle() and char then
-		if not flyVelocity or not flyVelocity.Parent then startFly(char) end
-		if flyVelocity and flyGyro then
-			local camera = workspace.CurrentCamera
-			local move = hum and hum.MoveDirection or Vector3.zero
-			-- Đổi joystick sang hệ trục camera để bay theo góc nhìn, kể cả khi camera ngước lên/cúi xuống.
-			local localMove = camera.CFrame:VectorToObjectSpace(move)
-			local forward = -localMove.Z
-			local strafe = localMove.X
-			local direction = camera.CFrame.LookVector * forward + camera.CFrame.RightVector * strafe
-			local vertical = getVerticalInput()
-			if flyUpHeld then vertical = vertical + 1 end
-			if flyDownHeld then vertical = vertical - 1 end
-			if direction.Magnitude > 1 then direction = direction.Unit end
-			flyVelocity.Velocity = direction * flySpeed + Vector3.new(0, vertical * flySpeed, 0)
-			flyGyro.CFrame = camera.CFrame
-		end
-	else
-		stopFly()
-	end
+    if flyToggle() and char then
+        if not flyVelocity or not flyVelocity.Parent then startFly(char) end
+        if flyVelocity and flyGyro and hum then
+            local camera = workspace.CurrentCamera
+            local move = getFlyMoveVector(hum)
+            -- Joystick local-space + camera look vector: bay theo đúng hướng camera, kể cả nhìn lên/xuống.
+            local direction = camera.CFrame.RightVector * move.X + camera.CFrame.LookVector * (-move.Z)
+            if direction.Magnitude > 1 then direction = direction.Unit end
+            local vertical = (flyUpHeld and 1 or 0) - (flyDownHeld and 1 or 0)
+            flyVelocity.Velocity = direction * flySpeed + Vector3.new(0, vertical * flySpeed, 0)
+            flyGyro.CFrame = camera.CFrame
+        end
+    else
+        if flyVelocity or flyGyro or flyHumanoid then stopFly() end
+    end
 end)
 
 plr.CharacterAdded:Connect(function()
-	stopFly()
+    stopFly()
 end)
 
 -- Speed
