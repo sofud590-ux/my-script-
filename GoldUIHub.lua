@@ -252,6 +252,15 @@ local mainPage = makePage("MainPage")
 local numberPage = makePage("NumberPage")
 local flingPage = makePage("FlingPage")
 
+-- MAIN dung luoi 2 cot de cac nut gon hon tren man hinh mobile.
+local oldMainLayout = mainPage:FindFirstChildOfClass("UIListLayout")
+if oldMainLayout then oldMainLayout:Destroy() end
+local mainGrid = Instance.new("UIGridLayout", mainPage)
+mainGrid.CellSize = UDim2.new(0.46, 0, 0, 33)
+mainGrid.CellPadding = UDim2.new(0.025, 0, 0, 6)
+mainGrid.HorizontalAlignment = Enum.HorizontalAlignment.Center
+mainGrid.SortOrder = Enum.SortOrder.LayoutOrder
+
 local function showTab(which)
     mainPage.Visible = which == "MAIN"
     numberPage.Visible = which == "NUMBER"
@@ -316,7 +325,7 @@ local function toggle(name, accentColor)
     local b = Instance.new("TextButton", mainPage)
     b.LayoutOrder = orderCounter
     orderCounter += 1
-    b.Size = UDim2.new(0.92, 0, 0, 33)
+    b.Size = UDim2.new(0.46, 0, 0, 33)
     b.Text = name .. " : OFF"
     b.BackgroundColor3 = C_PANEL
     b.BackgroundTransparency = BTN_ALPHA
@@ -352,7 +361,7 @@ end
 local antiFlingState = false
 local antiFlingButton = Instance.new("TextButton", flingPage)
 antiFlingButton.LayoutOrder = 1
-antiFlingButton.Size = UDim2.new(0.92, 0, 0, 36)
+antiFlingButton.Size = UDim2.new(0.46, 0, 0, 36)
 antiFlingButton.Text = "AntiFling : OFF"
 antiFlingButton.BackgroundColor3 = C_PANEL
 antiFlingButton.BackgroundTransparency = BTN_ALPHA
@@ -368,6 +377,24 @@ antiFlingButton.MouseButton1Click:Connect(function()
     antiFlingButton.TextColor3 = antiFlingState and C_GOLD_L or C_WHITE
     antiFlingButton.BackgroundColor3 = antiFlingState and Color3.fromRGB(60, 42, 8) or C_PANEL
     antiFlingStroke.Transparency = antiFlingState and 0 or 0.35
+end)
+
+-- WalkFling hien trong tab FLING nhung khong kich hoat luc day nguoi choi.
+local walkFlingButton = Instance.new("TextButton", flingPage)
+walkFlingButton.LayoutOrder = 2
+walkFlingButton.Size = UDim2.new(0.46, 0, 0, 36)
+walkFlingButton.Text = "WalkFling : DISABLED"
+walkFlingButton.BackgroundColor3 = C_PANEL
+walkFlingButton.BackgroundTransparency = BTN_ALPHA
+walkFlingButton.TextColor3 = C_MUTED
+walkFlingButton.Font = Enum.Font.GothamBold
+walkFlingButton.TextSize = 11
+walkFlingButton.BorderSizePixel = 0
+walkFlingButton.AutoButtonColor = false
+Instance.new("UICorner", walkFlingButton).CornerRadius = UDim.new(0, 8)
+applyGoldBorder(walkFlingButton, 1.4, 0.55)
+walkFlingButton.MouseButton1Click:Connect(function()
+    walkFlingButton.Text = "WalkFling : DISABLED"
 end)
 
 -- Cache original CanCollide values so turning AntiFling off restores them.
