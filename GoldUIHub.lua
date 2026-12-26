@@ -409,6 +409,58 @@ walkFlingButton.MouseButton1Click:Connect(function()
     walkFlingStroke.Transparency = walkFlingState and 0 or 0.35
 end)
 
+-- WalkFling visual-only: xoay thân bằng Motor6D.Transform, không tạo lực đẩy.
+local walkSpinAngle = 0
+local walkRootJoint = nil
+local originalRootTransform = nil
+
+local function findRootJoint(character)
+    if not character then return nil end
+    local root = character:FindFirstChild("HumanoidRootPart")
+    if root then
+        for _, joint in ipairs(root:GetChildren()) do
+            if joint:IsA("Motor6D") and (joint.Name == "RootJoint" or joint.Name == "Root") then
+                return joint
+            end
+        end
+    end
+    local lowerTorso = character:FindFirstChild("LowerTorso")
+    if lowerTorso then
+        local joint = lowerTorso:FindFirstChild("Root")
+        if joint and joint:IsA("Motor6D") then return joint end
+    end
+    return nil
+end
+
+RS.RenderStepped:Connect(function(dt)
+    local joint = findRootJoint(plr.Character)
+    if walkFlingState and joint then
+        if walkRootJoint ~= joint then
+            if walkRootJoint and walkRootJoint.Parent and originalRootTransform then
+                walkRootJoint.Transform = originalRootTransform
+            end
+            walkRootJoint = joint
+            originalRootTransform = joint.Transform
+            walkSpinAngle = 0
+        end
+        walkSpinAngle = (walkSpinAngle + math.rad(1440) * dt) % (math.pi * 2)
+        joint.Transform = originalRootTransform * CFrame.Angles(0, walkSpinAngle, 0)
+    else
+        if walkRootJoint and walkRootJoint.Parent and originalRootTransform then
+            walkRootJoint.Transform = originalRootTransform
+        end
+        walkRootJoint = nil
+        originalRootTransform = nil
+        walkSpinAngle = 0
+    end
+end)
+
+plr.CharacterAdded:Connect(function()
+    walkRootJoint = nil
+    originalRootTransform = nil
+    walkSpinAngle = 0
+end)
+
 -- Cache original CanCollide values so turning AntiFling off restores them.
 local antiFlingOriginal = setmetatable({}, {__mode = "k"})
 local function updateAntiFling()
