@@ -31,46 +31,37 @@ local function applyGoldBorder(obj, thickness, transparency)
 	return stroke
 end
 
--- Kéo thả 1 ngón, không ra ngoài màn hình
+-- Kéo thả bằng cảm ứng hoặc chuột, giới hạn trong màn hình
 local function makeDraggable(frame, handle)
-	local active, startInput, startPos, target, glide
-
-	-- trượt mượt tới đích, tới nơi thì tự ngắt nên không tốn máy
-	local function slide()
-		if glide then return end
-		glide = RS.RenderStepped:Connect(function(dt)
-			frame.Position = frame.Position:Lerp(target, 1 - math.exp(-10 * dt))
-			if not active and (frame.AbsolutePosition - frame.Parent.AbsolutePosition
-				- Vector2.new(target.X.Offset, target.Y.Offset)).Magnitude < 1 then
-				frame.Position = target
-				glide:Disconnect()
-				glide = nil
-			end
-		end)
-	end
+	local dragging = false
+	local dragInput, startInput, startPos
 
 	handle.InputBegan:Connect(function(input)
-		local t = input.UserInputType
-		if not active and (t == Enum.UserInputType.Touch or t == Enum.UserInputType.MouseButton1) then
-			active, startInput, startPos = input, input.Position, frame.AbsolutePosition - frame.Parent.AbsolutePosition
+		local kind = input.UserInputType
+		if kind == Enum.UserInputType.Touch or kind == Enum.UserInputType.MouseButton1 then
+			dragging = true
+			dragInput = input
+			startInput = input.Position
+			startPos = frame.Position
 		end
 	end)
 
 	UIS.InputChanged:Connect(function(input)
-		if not active then return end
-		if input == active or input.UserInputType == Enum.UserInputType.MouseMovement then
+		if not dragging then return end
+		if input == dragInput or input.UserInputType == Enum.UserInputType.MouseMovement then
 			local delta = input.Position - startInput
-			local screen = frame.Parent.AbsoluteSize
-			target = UDim2.fromOffset(
-				math.clamp(startPos.X + delta.X, 0, math.max(0, screen.X - frame.Size.X.Offset)),
-				math.clamp(startPos.Y + delta.Y, 0, math.max(0, screen.Y - frame.Size.Y.Offset)))
-			slide()
+			local parentSize = frame.Parent.AbsoluteSize
+			local frameSize = frame.AbsoluteSize
+			local x = math.clamp(startPos.X.Offset + delta.X, 0, math.max(0, parentSize.X - frameSize.X))
+			local y = math.clamp(startPos.Y.Offset + delta.Y, 0, math.max(0, parentSize.Y - frameSize.Y))
+			frame.Position = UDim2.fromOffset(x, y)
 		end
 	end)
 
 	UIS.InputEnded:Connect(function(input)
-		if input == active or (active and input.UserInputType == Enum.UserInputType.MouseButton1) then
-			active = nil
+		if input == dragInput or input.UserInputType == Enum.UserInputType.MouseButton1 then
+			dragging = false
+			dragInput = nil
 		end
 	end)
 end
@@ -124,7 +115,7 @@ gui.Parent = game.CoreGui
 -- Khung gốc
 local mainRoot = Instance.new("Frame", gui)
 mainRoot.Name = "MainRoot"
-mainRoot.Size = UDim2.new(0, 264, 0, 244)
+mainRoot.Size = UDim2.new(0, 264, 0, 490)
 mainRoot.Position = UDim2.new(0.56, 0, 0.14, 0)
 mainRoot.BackgroundTransparency = 1
 
@@ -207,7 +198,7 @@ end)
 -- Khu vực nút
 local body = Instance.new("Frame", main)
 body.Name = "Body"
-body.Size = UDim2.new(1, 0, 0, 192)
+body.Size = UDim2.new(1, 0, 0, 440)
 body.Position = UDim2.new(0, 0, 0, 45)
 body.BackgroundTransparency = 1
 
@@ -233,8 +224,33 @@ speedBox.BorderSizePixel = 0
 Instance.new("UICorner", speedBox).CornerRadius = UDim.new(0, 8)
 applyGoldBorder(speedBox, 1.5, 0.2, true)
 
+-- Ô nhập số dùng riêng cho từng tính năng
+local function makeNumberBox(order, placeholder, defaultValue)
+	local box = Instance.new("TextBox", body)
+	box.LayoutOrder = order
+	box.Size = UDim2.new(0.92, 0, 0, 30)
+	box.PlaceholderText = placeholder
+	box.PlaceholderColor3 = C_MUTED
+	box.Text = tostring(defaultValue)
+	box.BackgroundColor3 = C_PANEL
+	box.BackgroundTransparency = BTN_ALPHA
+	box.TextColor3 = C_GOLD_L
+	box.Font = Enum.Font.GothamBold
+	box.TextSize = 12
+	box.ClearTextOnFocus = false
+	box.BorderSizePixel = 0
+	box.Text = tostring(defaultValue)
+	Instance.new("UICorner", box).CornerRadius = UDim.new(0, 8)
+	applyGoldBorder(box, 1.3, 0.25)
+	return box
+end
+
+local flySpeedBox = makeNumberBox(2, "FLY SPEED // nhập số", 50)
+local jumpPowerBox = makeNumberBox(3, "JUMP POWER // nhập số", 50)
+local gravityBox = makeNumberBox(4, "GRAVITY // nhập số", 196.2)
+
 -- Toggle Creator
-local orderCounter = 2
+local orderCounter = 5
 local function toggle(name, accentColor)
 	accentColor = accentColor or C_GOLD
 	local b = Instance.new("TextButton", body)
@@ -273,10 +289,87 @@ local function toggle(name, accentColor)
 	return function() return state end
 end
 
+local flyToggle = toggle("Fly", C_GOLD_L)
+local jumpToggle = toggle("JumpPower", C_GOLD_L)
+local gravityToggle = toggle("Gravity", C_GOLD_L)
 local infJump = toggle("Infinite Jump", C_GOLD_L)
 local noclip = toggle("Noclip", C_GOLD)
 local aimlock = toggle("ClickLock (Turn Only)", C_GOLD)
 local espToggle = toggle("ESP HP", C_GOLD_L)
+
+-- Fly + JumpPower + Gravity (điều chỉnh riêng)
+local flyVelocity, flyGyro
+local function stopFly()
+	if flyVelocity then flyVelocity:Destroy(); flyVelocity = nil end
+	if flyGyro then flyGyro:Destroy(); flyGyro = nil end
+end
+
+local function startFly(char)
+	stopFly()
+	local hrp = char and char:FindFirstChild("HumanoidRootPart")
+	if not hrp then return end
+	flyVelocity = Instance.new("BodyVelocity")
+	flyVelocity.Name = "MTGANO_FlyVelocity"
+	flyVelocity.MaxForce = Vector3.new(1e6, 1e6, 1e6)
+	flyVelocity.Velocity = Vector3.zero
+	flyVelocity.Parent = hrp
+	flyGyro = Instance.new("BodyGyro")
+	flyGyro.Name = "MTGANO_FlyGyro"
+	flyGyro.MaxTorque = Vector3.new(1e6, 1e6, 1e6)
+	flyGyro.P = 1e4
+	flyGyro.CFrame = workspace.CurrentCamera.CFrame
+	flyGyro.Parent = hrp
+end
+
+local function getVerticalInput()
+	local y = 0
+	if UIS:IsKeyDown(Enum.KeyCode.Space) then y += 1 end
+	if UIS:IsKeyDown(Enum.KeyCode.LeftControl) or UIS:IsKeyDown(Enum.KeyCode.C) then y -= 1 end
+	return y
+end
+
+local defaultGravity = workspace.Gravity
+local defaultJumpPower = nil
+
+RS.RenderStepped:Connect(function()
+	local char = plr.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	local flySpeed = math.clamp(tonumber(flySpeedBox.Text) or 50, 0, 300)
+	local jumpPower = math.clamp(tonumber(jumpPowerBox.Text) or 50, 0, 300)
+	local gravity = math.clamp(tonumber(gravityBox.Text) or 196.2, 0, 500)
+
+	if hum then
+		if defaultJumpPower == nil then defaultJumpPower = hum.JumpPower end
+		if jumpToggle() then
+			hum.UseJumpPower = true
+			hum.JumpPower = jumpPower
+		else
+			hum.JumpPower = defaultJumpPower
+		end
+	end
+	if gravityToggle() then
+		workspace.Gravity = gravity
+	else
+		workspace.Gravity = defaultGravity
+	end
+
+	if flyToggle() and char then
+		if not flyVelocity or not flyVelocity.Parent then startFly(char) end
+		if flyVelocity and flyGyro then
+			local camera = workspace.CurrentCamera
+			local move = hum and hum.MoveDirection or Vector3.zero
+			local horizontal = Vector3.new(move.X, 0, move.Z) * flySpeed
+			flyVelocity.Velocity = horizontal + Vector3.new(0, getVerticalInput() * flySpeed, 0)
+			flyGyro.CFrame = camera.CFrame
+		end
+	else
+		stopFly()
+	end
+end)
+
+plr.CharacterAdded:Connect(function()
+	stopFly()
+end)
 
 -- Speed
 RS.RenderStepped:Connect(function()
@@ -285,7 +378,7 @@ RS.RenderStepped:Connect(function()
 	if char and spd then
 		local hum = char:FindFirstChildOfClass("Humanoid")
 		if hum then
-			hum.WalkSpeed = spd
+			hum.WalkSpeed = math.clamp(spd, 0, 300)
 		end
 	end
 end)
