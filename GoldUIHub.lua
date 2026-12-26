@@ -217,7 +217,7 @@ local function makeTabButton(text, order)
     local b = Instance.new("TextButton", tabBar)
     b.Name = text .. "Tab"
     b.LayoutOrder = order
-    b.Size = UDim2.new(0.5, -3, 1, 0)
+    b.Size = UDim2.new(1/3, -4, 1, 0)
     b.Text = text
     b.BackgroundColor3 = C_PANEL
     b.BackgroundTransparency = BTN_ALPHA
@@ -232,6 +232,7 @@ end
 
 local mainTab, mainTabStroke = makeTabButton("MAIN", 1)
 local numberTab, numberTabStroke = makeTabButton("NUMBER", 2)
+local flingTab, flingTabStroke = makeTabButton("FLING", 3)
 
 local function makePage(name)
     local page = Instance.new("Frame", body)
@@ -249,19 +250,23 @@ end
 
 local mainPage = makePage("MainPage")
 local numberPage = makePage("NumberPage")
+local flingPage = makePage("FlingPage")
 
 local function showTab(which)
-    local showMain = which == "MAIN"
-    mainPage.Visible = showMain
-    numberPage.Visible = not showMain
-    mainTab.TextColor3 = showMain and C_GOLD or C_GOLD_L
-    numberTab.TextColor3 = showMain and C_GOLD_L or C_GOLD
-    mainTabStroke.Transparency = showMain and 0 or 0.35
-    numberTabStroke.Transparency = showMain and 0.35 or 0
+    mainPage.Visible = which == "MAIN"
+    numberPage.Visible = which == "NUMBER"
+    flingPage.Visible = which == "FLING"
+    mainTab.TextColor3 = which == "MAIN" and C_GOLD or C_GOLD_L
+    numberTab.TextColor3 = which == "NUMBER" and C_GOLD or C_GOLD_L
+    flingTab.TextColor3 = which == "FLING" and C_GOLD or C_GOLD_L
+    mainTabStroke.Transparency = which == "MAIN" and 0 or 0.35
+    numberTabStroke.Transparency = which == "NUMBER" and 0 or 0.35
+    flingTabStroke.Transparency = which == "FLING" and 0 or 0.35
 end
 
 mainTab.MouseButton1Click:Connect(function() showTab("MAIN") end)
 numberTab.MouseButton1Click:Connect(function() showTab("NUMBER") end)
+flingTab.MouseButton1Click:Connect(function() showTab("FLING") end)
 showTab("MAIN")
 
 -- Các ô nhập thông số nằm riêng trong tab NUMBER
@@ -341,6 +346,60 @@ local function toggle(name, accentColor)
     end)
     return function() return state end
 end
+
+-- Tab FLING: AntiFling only. Disable collision with other player characters,
+-- while leaving map parts (walls/floors) collidable.
+local antiFlingState = false
+local antiFlingButton = Instance.new("TextButton", flingPage)
+antiFlingButton.LayoutOrder = 1
+antiFlingButton.Size = UDim2.new(0.92, 0, 0, 36)
+antiFlingButton.Text = "AntiFling : OFF"
+antiFlingButton.BackgroundColor3 = C_PANEL
+antiFlingButton.BackgroundTransparency = BTN_ALPHA
+antiFlingButton.TextColor3 = C_WHITE
+antiFlingButton.Font = Enum.Font.GothamBold
+antiFlingButton.TextSize = 12
+antiFlingButton.BorderSizePixel = 0
+Instance.new("UICorner", antiFlingButton).CornerRadius = UDim.new(0, 8)
+local antiFlingStroke = applyGoldBorder(antiFlingButton, 1.4, 0.35)
+antiFlingButton.MouseButton1Click:Connect(function()
+    antiFlingState = not antiFlingState
+    antiFlingButton.Text = "AntiFling : " .. (antiFlingState and "ON" or "OFF")
+    antiFlingButton.TextColor3 = antiFlingState and C_GOLD_L or C_WHITE
+    antiFlingButton.BackgroundColor3 = antiFlingState and Color3.fromRGB(60, 42, 8) or C_PANEL
+    antiFlingStroke.Transparency = antiFlingState and 0 or 0.35
+end)
+
+-- Cache original CanCollide values so turning AntiFling off restores them.
+local antiFlingOriginal = setmetatable({}, {__mode = "k"})
+local function updateAntiFling()
+    for _, otherPlayer in ipairs(game.Players:GetPlayers()) do
+        if otherPlayer ~= plr and otherPlayer.Character then
+            for _, part in ipairs(otherPlayer.Character:GetDescendants()) do
+                if part:IsA("BasePart") then
+                    if antiFlingState then
+                        if antiFlingOriginal[part] == nil then
+                            antiFlingOriginal[part] = part.CanCollide
+                        end
+                        part.CanCollide = false
+                    elseif antiFlingOriginal[part] ~= nil then
+                        part.CanCollide = antiFlingOriginal[part]
+                        antiFlingOriginal[part] = nil
+                    end
+                end
+            end
+        end
+    end
+end
+
+RS.Stepped:Connect(updateAntiFling)
+game.Players.PlayerRemoving:Connect(function(leavingPlayer)
+    if leavingPlayer.Character then
+        for _, part in ipairs(leavingPlayer.Character:GetDescendants()) do
+            antiFlingOriginal[part] = nil
+        end
+    end
+end)
 
 local flyToggle = toggle("Fly", C_GOLD_L)
 local jumpToggle = toggle("JumpPower", C_GOLD_L)
