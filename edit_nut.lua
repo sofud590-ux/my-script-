@@ -120,7 +120,7 @@ local function button(parent, text, color, size, pos, fn)
 end
 
 local panel = Instance.new("Frame")
-panel.Size = UDim2.fromOffset(120, 142)
+panel.Size = UDim2.fromOffset(120, 171)
 panel.Position = UDim2.new(0, 45, 0.3, 0)
 panel.BackgroundTransparency = 1
 panel.Parent = gui
@@ -212,6 +212,27 @@ trashBtn = button(panel, "Trash (0)", RED, S, nil, function()
 	trashBtn.Text = "Trash (" .. #trash .. ")"
 end)
 
+local sure = false
+button(panel, "Reset tất cả", Color3.fromRGB(120, 70, 190), S, nil, function(b)
+	if not sure then
+		sure = true
+		b.Text = "Bấm lần nữa"
+		task.delay(3, function()
+			sure = false
+			b.Text = "Reset tất cả"
+		end)
+		return
+	end
+	sure = false
+	b.Text = "Reset tất cả"
+	restoreAll()
+	config = {}
+	table.clear(trash)
+	trashBtn.Text = "Trash (0)"
+	selected, drag = nil, nil
+	if delfile and isfile and isfile(FILE) then delfile(FILE) end
+end)
+
 local conns = {}
 local function off()
 	alive = false
@@ -286,7 +307,7 @@ local function moveMini(x, y)
 	mini.Position = UDim2.fromOffset(x, y)
 	local px = x + 38
 	if px + 120 > screen.X then px = x - 126 end -- sát mép phải thì mở sang trái
-	panel.Position = UDim2.fromOffset(px, math.clamp(y, 0, math.max(0, screen.Y - 142)))
+	panel.Position = UDim2.fromOffset(px, math.clamp(y, 0, math.max(0, screen.Y - 171)))
 end
 
 local function startPos()
